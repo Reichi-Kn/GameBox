@@ -1,5 +1,5 @@
 import {pigments,emptyRecipe,total,mix,hex,matchScore,makeTarget,half} from './logic.js';
-import {W,H,copyPaint,addDrop,shrinkPaint,stirPaint,finishPaint,drawPaint} from './paint.js';
+import {paintViewport,copyPaint,addDrop,shrinkPaint,stirPaint,finishPaint,drawPaint} from './paint.js';
 export function mount(root,{best,finish}) {
   const css=document.createElement('link');
   css.rel='stylesheet';css.href=new URL('./style.css',import.meta.url).href;document.head.append(css);
@@ -23,11 +23,11 @@ export function mount(root,{best,finish}) {
   let frame=0;
   function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawPaint(paint,marks,cursor);});}
   function resize(){
-    const box=dish.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+    const box=paint.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
     paint.width=Math.max(1,Math.round(box.width*dpr));paint.height=Math.max(1,Math.round(box.height*dpr));draw();
   }
   const observer=new ResizeObserver(resize);observer.observe(dish);
-  function point(e){const r=dish.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
+  function point(e){const r=paint.getBoundingClientRect();const view=paintViewport(r.width,r.height);return {x:(e.clientX-r.left-view.x)/view.scale,y:(e.clientY-r.top-view.y)/view.scale};}
   pigments.forEach((p,i)=>{
     const button=document.createElement('button');
     button.className='cp-pigment';button.type='button';button.style.setProperty('--pigment',hex(p.rgb));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addDrop,copyPaint,shrinkPaint,stirPaint,finishPaint} from './paint.js';
+import {addDrop,copyPaint,shrinkPaint,stirPaint,finishPaint,paintViewport} from './paint.js';
 test('new paint retains previously mixed paint and its color',()=>{
   const marks=[];addDrop(marks,[20,80,210]);finishPaint(marks,[80,120,200]);
   const prior=copyPaint(marks);addDrop(marks,[255,255,255]);
@@ -39,4 +39,9 @@ test('short rub mixes slowly and paint cannot drift far from its resting place',
   assert.ok(marks.some(m=>Math.abs(m.color[0]-target[0])>30));
   for(let i=0;i<80;i++)p=stirPaint(marks,{x:135,y:120},{x:250,y:120},target,p);
   assert.ok(marks.every(m=>Math.hypot(m.x-m.anchorX,m.y-m.anchorY)<=13.00001));
+});
+
+test('wide and narrow canvas maintain the same x/y scale',()=>{
+  assert.deepEqual(paintViewport(720,240),{scale:1,x:180,y:0});
+  assert.deepEqual(paintViewport(180,240),{scale:.5,x:0,y:60});
 });

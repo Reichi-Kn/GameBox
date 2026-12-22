@@ -63,11 +63,12 @@ export function renderSurface(marks,buffer=createSurface()){
     const shade=.65+.35*light+.16*nz;
     const rim=1-.12*(1-smooth(.30,.65,den));
     const highlight=spec+broad+bounce;
+    const edgeMix=1-(1-blend[i])**2.5;
     const out=i*4;
     for(let c=0;c<3;c++){
       const average=channels[c][i]/den;
       const unmixed=marks[dominant[i]].color[c];
-      const base=unmixed+(average-unmixed)*blend[i];
+      const base=unmixed+(average-unmixed)*edgeMix;
       const shaded=base*shade*rim;
       rgba[out+c]=clamp(shaded+(255-shaded)*highlight,0,255);
     }
@@ -79,6 +80,6 @@ export function renderSurface(marks,buffer=createSurface()){
 export function samplePigment(buffer,marks,x,y){
   const i=Math.floor(y)*buffer.width+Math.floor(x),den=buffer.d[i];
   if(!den||buffer.dominant[i]<0)return null;
-  const mark=marks[buffer.dominant[i]],t=buffer.blend[i];
+  const mark=marks[buffer.dominant[i]],t=1-(1-buffer.blend[i])**2.5;
   return [buffer.r,buffer.g,buffer.b].map((channel,c)=>mark.color[c]+(channel[i]/den-mark.color[c])*t);
 }

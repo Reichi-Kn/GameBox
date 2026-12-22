@@ -53,3 +53,30 @@ test('new dabs retain separate colors even in the overlapping surface',()=>{
   }
   assert.ok(overlap>10);
 });
+
+function surfaceStats(buffer){
+  const {width:w,height:h,rgba}=buffer;
+  let count=0,sx=0,sy=0,minX=w,minY=h,maxX=0,maxY=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    if(rgba[(y*w+x)*4+3]<128)continue;
+    count++;sx+=x;sy+=y;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+  }
+  return {area:count,x:sx/count,y:sy/count,ratio:(maxX-minX+1)/(maxY-minY+1)};
+}
+test('rubbing spreads the paint progressively into a round body without moving its center far',()=>{
+  const marks=[],target=[105,37,117];
+  [[220,30,60],[40,55,220],[255,255,255]].forEach(c=>addDrop(marks,c));
+  const field=createSurface(360,240),start=surfaceStats(renderSurface(marks,field));
+  let progress=0,from={x:225,y:120},middle;
+  for(let i=1;i<=220&&progress<1;i++){
+    const a=i*.30,to={x:180+45*Math.cos(a),y:120+45*Math.sin(a)};
+    const prev=progress;progress=stirPaint(marks,from,to,target,progress);from=to;
+    if(prev<.5&&progress>=.5)middle=surfaceStats(renderSurface(marks,field));
+  }
+  assert.equal(progress,1);const end=surfaceStats(renderSurface(marks,field));
+  assert.ok(middle.area>start.area*1.1);
+  assert.ok(end.area>middle.area&&end.area>start.area*1.3);
+  assert.ok(end.ratio>.85&&end.ratio<1.15);
+  assert.ok(Math.hypot(end.x-start.x,end.y-start.y)<15);
+  assert.equal(connectedComponents(field),1);
+});

@@ -14,7 +14,7 @@ export function addDrop(marks,color){
     const a=i*2.39996,r=i?4+1.3*i:0;
     const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
     marks.push({x,y,anchorX:x,anchorY:y,rx:18+i*.75,ry:15+i*.6,
-      angle:a,color:[...color],blend:0});
+      angle:a,color:[...color],blend:0,mass:1/6});
   }
   // Bound the rendering cost in long sessions.
   if(marks.length>150)marks.splice(0,6);
@@ -23,15 +23,75 @@ export function shrinkPaint(marks){
   if(!marks.length)return;
   const cx=marks.reduce((a,m)=>a+m.x,0)/marks.length,cy=marks.reduce((a,m)=>a+m.y,0)/marks.length;
   const s=Math.SQRT1_2;
-  marks.forEach(m=>{m.x=lerp(cx,m.x,s);m.y=lerp(cy,m.y,s);m.anchorX=lerp(cx,m.anchorX,s);m.anchorY=lerp(cy,m.anchorY,s);m.rx=Math.max(2,m.rx*s);m.ry=Math.max(2,m.ry*s);});
+  marks.forEach(m=>{m.x=lerp(cx,m.x,s);m.y=lerp(cy,m.y,s);m.anchorX=lerp(cx,m.anchorX,s);m.anchorY=lerp(cy,m.anchorY,s);m.rx=Math.max(2,m.rx*s);m.ry=Math.max(2,m.ry*s);
+    m.mass*=.5;
+    if(m.poolToX!==undefined){
+      m.poolFromX=lerp(cx,m.poolFromX,s);m.poolToX=lerp(cx,m.poolToX,s);
+      m.poolFromY=lerp(cy,m.poolFromY,s);m.poolToY=lerp(cy,m.poolToY,s);
+      m.poolFromRX*=s;m.poolFromRY*=s;m.poolRadius*=s;
+    }});
 }
+// Mixing flattens the paint outward around a stationary center. The hidden
+// marks converge toward a filled disk, rather than following the cursor as a
+// single moving lump. Destinations are matched to nearby marks to avoid jumps.
+function planPool(marks){
+  if(!marks.length)return;
+  const n=marks.length,amount=marks.reduce((sum,m)=>sum+m.mass,0);
+  const radius=clamp(43*Math.sqrt(amount),9,76);
+  const inner=radius*.69,markRadius=Math.max(3,radius*.30+2);
+  const cx=clamp(marks.reduce((sum,m)=>sum+m.anchorX,0)/n,radius+8,W-radius-8);
+  const cy=clamp(marks.reduce((sum,m)=>sum+m.anchorY,0)/n,radius+8,H-radius-8);
+  const outerCount=Math.max(1,Math.round(n*.67)),innerCount=n-outerCount;
+  const points=[];
+  // Two interleaved rings make a smooth, filled circular outline.
+  for(let i=0;i<outerCount;i++){
+    const a=i*2*Math.PI/outerCount;
+    points.push({x:Math.cos(a)*inner,y:Math.sin(a)*inner});
+  }
+  for(let i=0;i<innerCount;i++){
+    const a=(i+.5)*2*Math.PI/Math.max(1,innerCount);
+    const r=innerCount===1?0:inner*.39;
+    points.push({x:Math.cos(a)*r,y:Math.sin(a)*r});
+  }
+  const mx=points.reduce((sum,v)=>sum+v.x,0)/n,my=points.reduce((sum,v)=>sum+v.y,0)/n;
+  for(const point of points){point.x+=cx-mx;point.y+=cy-my;}
+  for(const m of marks){
+    let nearest=0,best=Infinity;
+    for(let i=0;i<points.length;i++){
+      const p=points[i],dist=(p.x-m.anchorX)**2+(p.y-m.anchorY)**2;
+      if(dist<best){best=dist;nearest=i;}
+    }
+    const p=points.splice(nearest,1)[0];
+    m.poolFromX=m.anchorX;m.poolFromY=m.anchorY;m.poolToX=p.x;m.poolToY=p.y;
+    m.poolFromRX=m.rx;m.poolFromRY=m.ry;m.poolRadius=markRadius;
+  }
+}
+function spreadPool(marks,progress){
+  if(!marks.length)return;
+  // Spread early enough to feel responsive, but finish smoothly.
+  const t=1-(1-progress)**1.35;
+  for(const m of marks){
+    const x=lerp(m.poolFromX,m.poolToX,t),y=lerp(m.poolFromY,m.poolToY,t);
+    const offsetX=m.x-m.anchorX,offsetY=m.y-m.anchorY;
+    const hold=1-.85*progress;
+    m.anchorX=x;m.anchorY=y;
+    m.x=x+offsetX*hold;m.y=y+offsetY*hold;
+    m.rx=lerp(m.poolFromRX,m.poolRadius,t);
+    m.ry=lerp(m.poolFromRY,m.poolRadius,t);
+  }
+}
+export function paintViewport(width,height){
+  const scale=Math.min(width/W,height/H);
+  return {scale,x:(width-W*scale)/2,y:(height-H*scale)/2};
+}
+
 // A long, gently worked stroke is required; stationary contact never mixes.
 const MIX_DISTANCE=1550;
 export function stirPaint(marks,from,to,target,progress){
   const dx=to.x-from.x,dy=to.y-from.y,d=Math.hypot(dx,dy);
   if(d<.1||!marks.length)return progress;
   const steps=Math.max(1,Math.ceil(d/6)),step=d/steps;
-  const angle=Math.atan2(dy,dx);
+  const angle=Math.atan2(dy,dx),initialProgress=progress;
   for(let k=1;k<=steps;k++){
     const x=lerp(from.x,to.x,k/steps),y=lerp(from.y,to.y,k/steps);
     let touched=false;
@@ -56,7 +116,10 @@ export function stirPaint(marks,from,to,target,progress){
       m.blend=lerp(m.blend,1,rate);
     }
     if(touched){
+      if(progress===0)planPool(marks);
+      const previous=progress;
       progress=Math.min(1,progress+step/MIX_DISTANCE);
+      if(progress>previous)spreadPool(marks,progress);
       // Gradual diffusion only takes place during a moving, contacting stroke.
       // Increase it late in the process to avoid a sudden final color change.
       const spread=1-Math.exp(-step*(.00035+.0085*progress**4));
@@ -66,10 +129,14 @@ export function stirPaint(marks,from,to,target,progress){
       }
     }
   }
-  if(progress>=1)finishPaint(marks,target);
+  if(initialProgress<1&&progress>=1)finishPaint(marks,target);
   return progress;
 }
-export function finishPaint(marks,target){marks.forEach(m=>{m.color=[...target];m.blend=1;});}
+export function finishPaint(marks,target){
+  if(marks.some(m=>m.poolToX===undefined))planPool(marks);
+  spreadPool(marks,1);
+  marks.forEach(m=>{m.color=[...target];m.blend=1;});
+}
 const buffers=new WeakMap();
 export function drawPaint(canvas,marks,cursor){
   const ctx=canvas.getContext('2d');
@@ -86,8 +153,10 @@ export function drawPaint(canvas,marks,cursor){
   }
   const {field,sheet,painter,pixels}=cache;
   renderSurface(marks,field);pixels.data.set(field.rgba);painter.putImageData(pixels,0,0);
-  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-  ctx.clearRect(0,0,W,H);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const view=paintViewport(canvas.width,canvas.height);
+  ctx.setTransform(view.scale,0,0,view.scale,view.x,view.y);
   ctx.save();ctx.shadowColor='rgba(39,30,48,.22)';ctx.shadowBlur=canvas.height*.018;
   ctx.shadowOffsetY=canvas.height*.013;ctx.shadowOffsetX=canvas.width*.003;
   ctx.drawImage(sheet,0,0,W,H);ctx.restore();
