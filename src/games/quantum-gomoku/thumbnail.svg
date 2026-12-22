@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#DCE8D4"/>
+  <ellipse cx="320" cy="300" rx="164" ry="16" fill="#51475f" opacity=".12"/>
+  <g stroke="#51475f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(320 175) rotate(-9)"><rect x="-124" y="-124" width="248" height="248" rx="24" fill="#fff9ea"/><path d="M-96 -96v192M-96 -96h192" stroke-width="3" opacity=".6"/><path d="M-48 -96v192M-96 -48h192" stroke-width="3" opacity=".6"/><path d="M0 -96v192M-96 0h192" stroke-width="3" opacity=".6"/><path d="M48 -96v192M-96 48h192" stroke-width="3" opacity=".6"/><path d="M96 -96v192M-96 96h192" stroke-width="3" opacity=".6"/><circle cx="0" cy="0" r="20" fill="#51475f"/><circle cx="-48" cy="48" r="20" fill="#51475f"/><circle cx="48" cy="-48" r="20" fill="#51475f"/><circle cx="-48" cy="0" r="20" fill="white"/><circle cx="0" cy="48" r="20" fill="white"/><circle cx="48" cy="0" r="20" fill="white"/><circle cx="48" cy="-10" r="54" fill="none" stroke="#bd7959" stroke-dasharray="9 14"/></g>
+  </g>
+</svg>

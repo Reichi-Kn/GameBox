@@ -31,3 +31,14 @@
 
 ## 既存HTMLゲームを追加する
 各ゲームのHTMLを専用フォルダに `index.html` として配置し、`Game.js` から `mountEmbeddedGame` を呼び出します。既存ゲームのCSSやタイマーはiframeで分離されます。対戦の終了時には親へ `{type:"gamebox:result", summary:"結果"}` を同一オリジンのpostMessageで送ると履歴に記録されます。
+
+## ゲームのサムネイル
+ゲーム専用フォルダに16:9の画像（例 960×540px）を保存します。
+例えば src/games/memory/thumbnail.webp を使うには、src/games/registry.js の該当ゲームに
+`thumbnail:'./memory/thumbnail.webp'` を指定します。パスは registry.js 基準です。
+未設定時や読み込み失敗時は共通の仮画像を表示します。
+
+## ホームの登録情報
+src/games/registry.js の各ゲームに `category:'2人対戦', tags:['ボードゲーム'], isNew:true` のように指定します。
+category はカードの表示名、tags は追加の絞り込み条件です。新しい分類も自動で一覧に加わります。
+isNew が true の最後の登録を新着欄に表示します。指定がない場合は新着欄を省略します。

@@ -1,7 +1,76 @@
-import {games} from '../games/registry.js';
-import {GameCard} from '../components/GameCard.js';
-export function renderHome(root,state,onFavorite,mode='all'){
-  const heading=document.createElement('section');heading.className='home-heading';heading.innerHTML='<div><p class="eyebrow">MY GAME COLLECTION</p><h1></h1><p class="subtitle"></p></div><div class="collection-stats"></div>';heading.querySelector('h1').textContent=mode==='favorites'?'お気に入り':'ゲームを選ぼう。';heading.querySelector('.subtitle').textContent=mode==='favorites'?'お気に入りに登録したゲームをすぐに遊べます。':'好きなゲームを、好きなだけ。';heading.querySelector('.collection-stats').textContent=`${games.length} ゲーム　/　${state.history.length} 記録`;root.append(heading);
-  const controls=document.createElement('div');controls.className='controls';const search=document.createElement('input');search.type='search';search.placeholder='ゲームを検索';search.setAttribute('aria-label','ゲーム検索');const category=document.createElement('select');category.setAttribute('aria-label','カテゴリー');for(const value of ['すべて',...new Set(games.map(g=>g.category))]){const opt=document.createElement('option');opt.value=value;opt.textContent=value;category.append(opt);}controls.append(search,category);root.append(controls);
-  const grid=document.createElement('section');grid.className='games-grid';root.append(grid);function refresh(){grid.replaceChildren();const filtered=games.filter(g=>(mode!=='favorites'||state.favorites.includes(g.id))&&(category.value==='すべて'||g.category===category.value)&&`${g.title} ${g.description} ${g.category}`.toLowerCase().includes(search.value.trim().toLowerCase()));for(const game of filtered)grid.append(GameCard(game,state,onFavorite));if(!filtered.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='該当するゲームがありません。';grid.append(empty);}}search.oninput=refresh;category.onchange=refresh;refresh();
+import {games, categories, categoriesFor} from '../games/registry.js';
+import {GameCard, setThumbnail} from '../components/GameCard.js';
+
+function newGame(game) {
+  const link = document.createElement('a');
+  link.className = 'feature';
+  link.href = '#/game/' + encodeURIComponent(game.id);
+  link.innerHTML = `
+    <img class="game-cover" alt="" width="640" height="360">
+    <div>
+      <strong>NEW</strong>
+      <h2></h2>
+      <p></p>
+      <span>▶　プレイする</span>
+    </div>`;
+  setThumbnail(link.querySelector('img'), game);
+  link.querySelector('h2').textContent = game.title;
+  link.querySelector('p').textContent = game.description;
+  return link;
+}
+
+export function renderHome(root, state, onFavorite, mode='all') {
+  const favoritesOnly = mode === 'favorites';
+  root.innerHTML = `
+    <div class="home-heading">
+      <h1>${favoritesOnly ? 'お気に入り' : 'ゲーム一覧'}</h1>
+      <input type="search" placeholder="ゲームを検索" aria-label="ゲーム検索">
+    </div>
+    <div class="filters" role="group" aria-label="カテゴリー"></div>
+    <section class="games-grid" aria-label="ゲーム"></section>`;
+  const search = root.querySelector('input');
+  const filters = root.querySelector('.filters');
+  const grid = root.querySelector('.games-grid');
+  const featured = games.findLast(game => game.isNew);
+  if (!favoritesOnly && featured) root.prepend(newGame(featured));
+
+  let selected = '';
+  for (const name of ['', ...categories]) {
+    const button = document.createElement('button');
+    button.textContent = name || 'すべて';
+    button.setAttribute('aria-pressed', !name);
+    button.onclick = () => {
+      selected = name;
+      for (const item of filters.children) item.setAttribute('aria-pressed', item === button);
+      button.scrollIntoView({block:'nearest', inline:'nearest'});
+      refresh();
+    };
+    filters.append(button);
+  }
+
+  function toggle(id) {
+    state = onFavorite(id);
+    refresh();
+  }
+
+  function refresh() {
+    grid.replaceChildren();
+    const query = search.value.trim().toLowerCase();
+    for (const game of games) {
+      if (favoritesOnly && !state.favorites.includes(game.id)) continue;
+      const labels = categoriesFor(game);
+      if (selected && !labels.includes(selected)) continue;
+      if (![game.title, game.description, ...labels].some(value => value.toLowerCase().includes(query))) continue;
+      grid.append(GameCard(game, state, toggle));
+    }
+    if (!grid.childElementCount) {
+      const empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = favoritesOnly && !state.favorites.length
+        ? 'ゲームのハートを押すと、ここに追加されます。' : '該当するゲームがありません。';
+      grid.append(empty);
+    }
+  }
+  search.oninput = refresh;
+  refresh();
 }
