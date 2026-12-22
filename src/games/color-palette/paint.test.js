@@ -45,3 +45,16 @@ test('wide and narrow canvas maintain the same x/y scale',()=>{
   assert.deepEqual(paintViewport(720,240),{scale:1,x:180,y:0});
   assert.deepEqual(paintViewport(180,240),{scale:.5,x:0,y:60});
 });
+test('working the paint changes its local elongation and orientation with the stroke',()=>{
+  const marks=[];addDrop(marks,[20,80,210]);
+  const target=[20,80,210];
+  let p=stirPaint(marks,{x:148,y:120},{x:212,y:120},target,0);
+  assert.ok(marks.some(m=>m.stretch>.2&&m.rx/m.ry>1.3));
+  const horizontal=marks.reduce((sum,m)=>sum+Math.cos(2*m.angle)*m.stretch,0);
+  for(let i=0;i<5;i++){
+    p=stirPaint(marks,{x:180,y:90},{x:180,y:150},target,p);
+    p=stirPaint(marks,{x:180,y:150},{x:180,y:90},target,p);
+  }
+  const vertical=marks.reduce((sum,m)=>sum+Math.cos(2*m.angle)*m.stretch,0);
+  assert.ok(horizontal>0&&vertical<0);
+});

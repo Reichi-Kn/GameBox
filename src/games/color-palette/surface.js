@@ -43,11 +43,12 @@ export function renderSurface(marks,buffer=createSurface()){
   const direction=Math.atan2(ay,ax)*.5,co=Math.cos(direction),si=Math.sin(direction);
   const cx=marks.reduce((sum,m)=>sum+m.x,0)/marks.length,cy=marks.reduce((sum,m)=>sum+m.y,0)/marks.length;
   const coherence=Math.min(1,Math.hypot(ax,ay)/marks.length);
+  const stretch=marks.reduce((sum,m)=>sum+(m.stretch||0),0)/marks.length;
   for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const i=y*w+x;
     // Round meniscus at the perimeter; height saturates in the thick center.
     const px=x/sx-cx,py=y/sy-cy,along=px*co+py*si,cross=-px*si+py*co;
-    const ridge=.52*coherence*Math.sin(cross*.19+along*along*.0015+along*.027)*smooth(.45,1.25,d[i]);
+    const ridge=(.52+.60*stretch)*coherence*Math.sin(cross*.19+along*along*.0015+along*.027)*smooth(.45,1.25,d[i]);
     z[i]=18*Math.pow(1-Math.exp(-Math.max(0,d[i]-threshold)*.58),.63)+ridge;
   }
   for(let y=Math.max(1,top);y<=Math.min(h-2,bottom);y++)for(let x=Math.max(1,left);x<=Math.min(w-2,right);x++){

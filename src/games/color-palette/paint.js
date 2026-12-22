@@ -14,7 +14,7 @@ export function addDrop(marks,color){
     const a=i*2.39996,r=i?4+1.3*i:0;
     const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
     marks.push({x,y,anchorX:x,anchorY:y,rx:18+i*.75,ry:15+i*.6,
-      angle:a,color:[...color],blend:0,mass:1/6});
+      angle:a,color:[...color],blend:0,mass:1/6,stretch:0,baseRX:18+i*.75,baseRY:15+i*.6});
   }
   // Bound the rendering cost in long sessions.
   if(marks.length>150)marks.splice(0,6);
@@ -24,7 +24,7 @@ export function shrinkPaint(marks){
   const cx=marks.reduce((a,m)=>a+m.x,0)/marks.length,cy=marks.reduce((a,m)=>a+m.y,0)/marks.length;
   const s=Math.SQRT1_2;
   marks.forEach(m=>{m.x=lerp(cx,m.x,s);m.y=lerp(cy,m.y,s);m.anchorX=lerp(cx,m.anchorX,s);m.anchorY=lerp(cy,m.anchorY,s);m.rx=Math.max(2,m.rx*s);m.ry=Math.max(2,m.ry*s);
-    m.mass*=.5;
+    m.mass*=.5;m.baseRX*=s;m.baseRY*=s;
     if(m.poolToX!==undefined){
       m.poolFromX=lerp(cx,m.poolFromX,s);m.poolToX=lerp(cx,m.poolToX,s);
       m.poolFromY=lerp(cy,m.poolFromY,s);m.poolToY=lerp(cy,m.poolToY,s);
@@ -63,7 +63,7 @@ function planPool(marks){
     }
     const p=points.splice(nearest,1)[0];
     m.poolFromX=m.anchorX;m.poolFromY=m.anchorY;m.poolToX=p.x;m.poolToY=p.y;
-    m.poolFromRX=m.rx;m.poolFromRY=m.ry;m.poolRadius=markRadius;
+    m.poolFromRX=m.baseRX;m.poolFromRY=m.baseRY;m.poolRadius=markRadius;
   }
 }
 function spreadPool(marks,progress){
@@ -73,11 +73,31 @@ function spreadPool(marks,progress){
   for(const m of marks){
     const x=lerp(m.poolFromX,m.poolToX,t),y=lerp(m.poolFromY,m.poolToY,t);
     const offsetX=m.x-m.anchorX,offsetY=m.y-m.anchorY;
-    const hold=1-.85*progress;
+    const hold=.995;
     m.anchorX=x;m.anchorY=y;
     m.x=x+offsetX*hold;m.y=y+offsetY*hold;
-    m.rx=lerp(m.poolFromRX,m.poolRadius,t);
-    m.ry=lerp(m.poolFromRY,m.poolRadius,t);
+    m.baseRX=lerp(m.poolFromRX,m.poolRadius,t);
+    m.baseRY=lerp(m.poolFromRY,m.poolRadius,t);
+  }
+}
+function applySmear(m){
+  // Stretch the local continuous field along the current stroke, while
+  // narrowing it just enough to conserve the visual body of the paint.
+  m.rx=m.baseRX*(1+m.stretch*.68);
+  m.ry=m.baseRY*(1-m.stretch*.27);
+}
+function axialAngle(from,to){
+  // Ellipses have no front/back: avoid jumps when a stroke reverses.
+  return Math.atan2(Math.sin(2*(to-from)),Math.cos(2*(to-from)))/2;
+}
+function stabilizeCenter(marks){
+  const n=marks.length;
+  const ox=marks.reduce((sum,m)=>sum+m.x-m.anchorX,0)/n,oy=marks.reduce((sum,m)=>sum+m.y-m.anchorY,0)/n;
+  for(const m of marks){
+    m.x-=ox*.75;m.y-=oy*.75;
+    const dx=m.x-m.anchorX,dy=m.y-m.anchorY,d=Math.hypot(dx,dy);
+    if(d>13){m.x=m.anchorX+dx*13/d;m.y=m.anchorY+dy*13/d;}
+    applySmear(m);
   }
 }
 export function paintViewport(width,height){
@@ -101,15 +121,16 @@ export function stirPaint(marks,from,to,target,progress){
       touched=true;
       const weight=1-dist/range;
       // A sticky paint body moves only a small fraction of the finger travel.
-      const pull=weight*.065;
+      const pull=weight*.15;
       m.x=clamp(m.x+dx/steps*pull,22,W-22);
       m.y=clamp(m.y+dy/steps*pull,22,H-22);
       const offsetX=m.x-m.anchorX,offsetY=m.y-m.anchorY;
       const drift=Math.hypot(offsetX,offsetY),limit=13;
       if(drift>limit){m.x=m.anchorX+offsetX*limit/drift;m.y=m.anchorY+offsetY*limit/drift;}
-      m.angle=lerp(m.angle,angle,Math.min(.08,step*.012*weight));
-      m.rx=lerp(m.rx,Math.min(27,18+step*.55),.018*weight);
-      m.ry=lerp(m.ry,16,.012*weight);
+      const deformation=1-Math.exp(-step*.085*weight);
+      m.angle+=axialAngle(m.angle,angle)*deformation;
+      m.stretch=lerp(m.stretch,1,deformation);
+      m.touched=true;
       // The part actually under the finger changes first.
       const rate=1-Math.exp(-step*weight*.0020);
       m.color=m.color.map((v,i)=>lerp(v,target[i],rate));
@@ -126,15 +147,23 @@ export function stirPaint(marks,from,to,target,progress){
       for(const m of marks){
         m.color=m.color.map((v,i)=>lerp(v,target[i],spread));
         m.blend=lerp(m.blend,1,spread);
+        // Previously worked ridges persist, but a new stroke can fold them
+        // back in rather than dragging the whole puddle across the palette.
+        if(!m.touched)m.stretch*=Math.exp(-step*.006);
+        delete m.touched;
       }
+      stabilizeCenter(marks);
     }
   }
-  if(initialProgress<1&&progress>=1)finishPaint(marks,target);
+  if(initialProgress<1&&progress>=1)finishPaint(marks,target,{preserveShape:true});
   return progress;
 }
-export function finishPaint(marks,target){
-  if(marks.some(m=>m.poolToX===undefined))planPool(marks);
-  spreadPool(marks,1);
+export function finishPaint(marks,target,{preserveShape=false}={}){
+  if(!preserveShape){
+    if(marks.some(m=>m.poolToX===undefined))planPool(marks);
+    spreadPool(marks,1);
+    for(const m of marks){m.stretch=0;applySmear(m);}
+  }
   marks.forEach(m=>{m.color=[...target];m.blend=1;});
 }
 const buffers=new WeakMap();
@@ -143,10 +172,10 @@ export function drawPaint(canvas,marks,cursor){
   if(!ctx)return;
   let caches=buffers.get(canvas);
   if(!caches){caches={};buffers.set(canvas,caches);}
-  const quality=cursor?'interactive':'rest';
+  const moving=cursor&&!cursor.parked,quality=moving?'interactive':'rest';
   let cache=caches[quality];
   if(!cache){
-    const field=cursor?createSurface(360,240):createSurface(),sheet=document.createElement('canvas');
+    const field=moving?createSurface(360,240):createSurface(),sheet=document.createElement('canvas');
     sheet.width=field.width;sheet.height=field.height;
     const painter=sheet.getContext('2d'),pixels=painter.createImageData(sheet.width,sheet.height);
     cache={field,sheet,painter,pixels};caches[quality]=cache;
@@ -160,9 +189,21 @@ export function drawPaint(canvas,marks,cursor){
   ctx.save();ctx.shadowColor='rgba(39,30,48,.22)';ctx.shadowBlur=canvas.height*.018;
   ctx.shadowOffsetY=canvas.height*.013;ctx.shadowOffsetX=canvas.width*.003;
   ctx.drawImage(sheet,0,0,W,H);ctx.restore();
-  if(cursor){
-    ctx.save();ctx.beginPath();ctx.arc(cursor.x,cursor.y,13,0,Math.PI*2);
-    ctx.fillStyle='#ffffff12';ctx.fill();ctx.strokeStyle='#ffffffce';ctx.lineWidth=1.5;ctx.stroke();
-    ctx.beginPath();ctx.arc(cursor.x,cursor.y,14.5,0,Math.PI*2);ctx.strokeStyle='#55456355';ctx.lineWidth=1;ctx.stroke();ctx.restore();
-  }
+  if(cursor)drawPaddle(ctx,cursor,marks);
+}
+function drawPaddle(ctx,cursor,marks){
+  // Original rounded silicone spatula, distinct from a metal palette knife.
+  const nearest=marks.reduce((best,m)=>!best||Math.hypot(m.x-cursor.x,m.y-cursor.y)<Math.hypot(best.x-cursor.x,best.y-cursor.y)?m:best,null);
+  const tint=nearest&&Math.hypot(nearest.x-cursor.x,nearest.y-cursor.y)<45?nearest.color:null;
+  ctx.save();ctx.translate(cursor.x,cursor.y);ctx.rotate(-.58+(cursor.tilt||0)*.16);
+  ctx.shadowColor='#40364c44';ctx.shadowBlur=3;ctx.shadowOffsetY=2;
+  const handle=ctx.createLinearGradient(-5,15,5,15);
+  handle.addColorStop(0,'#665284');handle.addColorStop(.5,'#ab94ca');handle.addColorStop(1,'#8067a1');
+  ctx.fillStyle=handle;ctx.beginPath();ctx.roundRect(-5,20,10,37,5);ctx.fill();
+  const blade=ctx.createLinearGradient(-11,-10,11,12);
+  const col=tint?'rgb('+tint.map(Math.round).join(',')+')':'#d1c8d8';
+  blade.addColorStop(0,'#f5f1f5');blade.addColorStop(.6,col);blade.addColorStop(1,col);
+  ctx.fillStyle=blade;ctx.beginPath();ctx.moveTo(-9,-9);ctx.quadraticCurveTo(0,-14,9,-9);ctx.lineTo(10,4);
+  ctx.quadraticCurveTo(10,11,4,22);ctx.lineTo(-4,22);ctx.quadraticCurveTo(-10,11,-10,4);ctx.closePath();ctx.fill();
+  ctx.shadowColor='transparent';ctx.strokeStyle='#ffffff80';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-6,-6);ctx.quadraticCurveTo(-8,4,-3,13);ctx.stroke();ctx.restore();
 }

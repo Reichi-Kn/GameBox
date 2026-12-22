@@ -20,8 +20,33 @@ export function mount(root,{best,finish}) {
   const dish=$('[data-dish]'), paint=$('[data-paint]'), palette=$('.cp-palette');
   let recipe,target,stack,blended,round,scores,locked,finished,drag=null,progress=0,marks=[],cursor=null;
   const max=3, count=v=>v>0&&v<.01?'<0.01':Number(v.toFixed(2)).toString();
-  let frame=0;
-  function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawPaint(paint,marks,cursor);});}
+  let frame=0,toolReturn=null;
+  const parked={x:315,y:165,tilt:0,parked:true};
+  const arrivals=new Map();
+  function draw(){
+    if(frame)return;
+    frame=requestAnimationFrame(now=>{
+      frame=0;
+      const shown=marks.map(m=>{
+        const entry=arrivals.get(m);
+        if(!entry)return m;
+        const t=Math.max(0,Math.min(1,(now-entry.at)/310));
+        if(t>=1){arrivals.delete(m);return m;}
+        const eased=1-(1-t)**3,scale=.12+.88*eased;
+        const x=entry.x+(m.x-entry.x)*eased;
+        const y=entry.y+(m.y-entry.y)*eased-24*Math.sin(Math.PI*t);
+        return {...m,x,y,rx:m.rx*scale,ry:m.ry*scale};
+      });
+      let tool=cursor||parked;
+      if(!cursor&&toolReturn){
+        const t=Math.max(0,Math.min(1,(now-toolReturn.at)/180)),ease=1-(1-t)**3;
+        tool={x:toolReturn.x+(parked.x-toolReturn.x)*ease,y:toolReturn.y+(parked.y-toolReturn.y)*ease,tilt:(toolReturn.tilt||0)*(1-ease),parked:t>=1};
+        if(t>=1)toolReturn=null;
+      }
+      drawPaint(paint,shown,tool);
+      if(arrivals.size||toolReturn)draw();
+    });
+  }
   function resize(){
     const box=paint.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
     paint.width=Math.max(1,Math.round(box.width*dpr));paint.height=Math.max(1,Math.round(box.height*dpr));draw();
@@ -32,7 +57,16 @@ export function mount(root,{best,finish}) {
     const button=document.createElement('button');
     button.className='cp-pigment';button.type='button';button.style.setProperty('--pigment',hex(p.rgb));
     button.innerHTML=`<span class="cp-chip"></span><span class="cp-name">${p.name}</span><span class="cp-count">0</span>`;
-    button.onclick=()=>{if(locked)return;save();recipe[i]++;addDrop(marks,p.rgb);blended=false;progress=0;render();};
+    button.onclick=()=>{
+      if(locked)return;
+      save();recipe[i]++;addDrop(marks,p.rgb);
+      const rect=paint.getBoundingClientRect(),view=paintViewport(rect.width,rect.height),b=button.getBoundingClientRect();
+      const originX=(b.left+b.width/2-rect.left-view.x)/view.scale;
+      for(const m of marks.slice(-6))arrivals.set(m,{at:performance.now(),x:originX,y:254});
+      // Remove animation entries for marks discarded by the simulation cap.
+      for(const m of arrivals.keys())if(!marks.includes(m))arrivals.delete(m);
+      blended=false;progress=0;render();
+    };
     palette.append(button);
   });
   function save(){stack.push({recipe:[...recipe],blended,progress,marks:copyPaint(marks)});}
@@ -66,12 +100,12 @@ export function mount(root,{best,finish}) {
   }
   function stir(){
     if(locked||!total(recipe)||blended)return;
-    save();progress=1;blended=true;finishPaint(marks,mix(recipe));render();
+    save();arrivals.clear();progress=1;blended=true;finishPaint(marks,mix(recipe));render();
   }
   $('[data-mix]').onclick=stir;
   dish.onpointerdown=e=>{
     if(locked||!total(recipe)||drag)return;
-    cursor=point(e);drag={...cursor,id:e.pointerId,saved:false};dish.setPointerCapture(e.pointerId);draw();
+    arrivals.clear();toolReturn=null;cursor=point(e);drag={...cursor,id:e.pointerId,saved:false};dish.setPointerCapture(e.pointerId);draw();
   };
   dish.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId)return;
@@ -80,14 +114,14 @@ export function mount(root,{best,finish}) {
     if(!drag.saved){save();drag.saved=true;$('[data-undo]').disabled=false;}
     progress=stirPaint(marks,drag,to,mix(recipe),progress);
     blended=progress>=1;
-    Object.assign(drag,to);cursor=to;renderMix();draw();
+    const tilt=Math.max(-1,Math.min(1,(to.x-drag.x)/12));Object.assign(drag,to);cursor={...to,tilt};renderMix();draw();
   };
-  dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=()=>{drag=null;cursor=null;draw();};
-  $('[data-undo]').onclick=()=>{const old=stack.pop();if(old){recipe=old.recipe;blended=old.blended;progress=old.progress;marks=old.marks;render();}};
-  $('[data-clear]').onclick=()=>{save();recipe=emptyRecipe();marks=[];blended=false;progress=0;render();};
-  $('[data-half]').onclick=()=>{save();recipe=half(recipe);shrinkPaint(marks);render();};
+  dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=()=>{if(cursor)toolReturn={...cursor,at:performance.now()};drag=null;cursor=null;draw();};
+  $('[data-undo]').onclick=()=>{const old=stack.pop();if(old){arrivals.clear();recipe=old.recipe;blended=old.blended;progress=old.progress;marks=old.marks;render();}};
+  $('[data-clear]').onclick=()=>{save();arrivals.clear();recipe=emptyRecipe();marks=[];blended=false;progress=0;render();};
+  $('[data-half]').onclick=()=>{save();arrivals.clear();recipe=half(recipe);shrinkPaint(marks);render();};
   function next(){
-    recipe=emptyRecipe();target=makeTarget(round);stack=[];blended=false;locked=false;drag=null;cursor=null;progress=0;marks=[];
+    arrivals.clear();toolReturn=null;recipe=emptyRecipe();target=makeTarget(round);stack=[];blended=false;locked=false;drag=null;cursor=null;progress=0;marks=[];
     $('[data-result]').hidden=true;$('[data-status]').textContent='絵の具を追加して、指でこすって混ぜよう。';render();
   }
   function start(){round=1;scores=[];finished=false;next();}
@@ -104,6 +138,6 @@ export function mount(root,{best,finish}) {
     render();result.scrollIntoView({block:'nearest',behavior:'smooth'});
   };
   start();resize();
-  return ()=>{observer.disconnect();if(frame)cancelAnimationFrame(frame);css.remove();dish.onpointerdown=dish.onpointermove=dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=null;};
+  return ()=>{observer.disconnect();arrivals.clear();if(frame)cancelAnimationFrame(frame);css.remove();dish.onpointerdown=dish.onpointermove=dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=null;};
 }
 
