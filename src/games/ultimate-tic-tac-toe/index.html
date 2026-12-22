@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>九面三目 | Ultimate Tic-Tac-Toe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12161d;
+    --panel: #1a212b;
+    --panel-2: #1f2732;
+    --line: #2b3441;
+    --line-soft: #232b36;
+    --ink: #eef1f5;
+    --muted: #7d8896;
+    --x-color: #e8735c;
+    --x-glow: rgba(232,115,92,0.35);
+    --o-color: #4fb6a8;
+    --o-glow: rgba(79,182,168,0.35);
+    --gold: #d4a15a;
+    --gold-glow: rgba(212,161,90,0.45);
+    --radius: 10px;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin:0;
+    padding:0;
+    min-height:100%;
+    background: var(--bg);
+    background-image:
+      linear-gradient(var(--line-soft) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  body{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding: 28px 16px 60px;
+    min-height:100vh;
+  }
+
+  .screen{ display:none; width:100%; max-width: 600px; flex-direction:column; align-items:center; }
+  .screen.visible{ display:flex; }
+
+  .header{
+    text-align:center;
+    margin-bottom: 18px;
+  }
+
+  .eyebrow{
+    letter-spacing: 0.35em;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin: 0 0 6px;
+  }
+
+  h1{
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: clamp(24px, 5vw, 34px);
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  h1 .accent-x{ color: var(--x-color); }
+  h1 .accent-o{ color: var(--o-color); }
+
+  /* ---------- HOME SCREEN ---------- */
+  .home-tagline{
+    color: var(--muted);
+    font-size: 13px;
+    text-align:center;
+    max-width: 340px;
+    line-height:1.7;
+    margin: 4px 0 34px;
+  }
+
+  .home-buttons{
+    display:flex;
+    flex-direction:column;
+    gap: 14px;
+    width: min(90vw, 320px);
+  }
+
+  .big-btn{
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 16px 20px;
+    border-radius: 12px;
+    cursor:pointer;
+    text-align:center;
+    transition: all .2s ease;
+    border: 1px solid var(--line);
+  }
+
+  .big-btn.primary{
+    background: var(--gold);
+    color: #1a1207;
+    border-color: var(--gold);
+  }
+  .big-btn.primary:hover{
+    box-shadow: 0 0 22px var(--gold-glow);
+    transform: translateY(-1px);
+  }
+
+  .big-btn.secondary{
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .big-btn.secondary:hover{
+    border-color: var(--muted);
+    background: var(--panel-2);
+  }
+
+  .home-diagram{
+    display:grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 6px;
+    width: 130px;
+    margin: 0 0 24px;
+    opacity: 0.85;
+  }
+  .home-diagram .mini-sub{
+    display:grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 2px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 2px;
+  }
+  .home-diagram .mini-cell{
+    aspect-ratio: 1/1;
+    background: var(--bg);
+    border-radius: 2px;
+  }
+
+  /* ---------- TIME CONTROL SETTINGS (home screen) ---------- */
+  .time-settings{
+    width: min(90vw, 320px);
+    margin: 0 0 26px;
+  }
+  .settings-label{
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align:center;
+    margin: 0 0 10px;
+  }
+  .time-options{
+    display:flex;
+    flex-wrap: wrap;
+    justify-content:center;
+    gap: 8px;
+  }
+  .time-chip{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted);
+    cursor:pointer;
+    transition: all .18s ease;
+  }
+  .time-chip:hover{ border-color: var(--muted); color: var(--ink); }
+  .time-chip.selected{
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #1a1207;
+    font-weight: 700;
+  }
+
+  /* ---------- CLOCKS (game screen) ---------- */
+  .clocks{
+    display:none;
+    gap: 10px;
+    width: 100%;
+    margin-bottom: 14px;
+  }
+  .clock-box{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    transition: all .2s ease;
+  }
+  .clock-box .clock-label{
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .clock-box.player-x .clock-label{ color: var(--x-color); }
+  .clock-box.player-o .clock-label{ color: var(--o-color); }
+  .clock-box .clock-time{
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .clock-box.active{
+    border-color: currentColor;
+  }
+  .clock-box.player-x.active{
+    border-color: var(--x-color);
+    box-shadow: 0 0 14px var(--x-glow);
+  }
+  .clock-box.player-o.active{
+    border-color: var(--o-color);
+    box-shadow: 0 0 14px var(--o-glow);
+  }
+  .clock-box.low .clock-time{
+    color: #ff6b6b;
+    animation: clockBlink 1s steps(1) infinite;
+  }
+  @keyframes clockBlink{
+    50%{ opacity: 0.35; }
+  }
+
+  /* ---------- RULES SCREEN ---------- */
+  .rules-card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 26px;
+    width: 100%;
+    font-size: 13.5px;
+    line-height: 1.85;
+    color: var(--ink);
+  }
+  .rules-card h2{
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px;
+    margin: 22px 0 8px;
+    color: var(--gold);
+  }
+  .rules-card h2:first-child{ margin-top: 0; }
+  .rules-card p{ margin: 0 0 6px; color: var(--ink); }
+  .rules-card ul{ margin: 6px 0; padding-left: 20px; color: var(--muted); }
+  .rules-card li{ margin-bottom: 4px; }
+  .rules-card .mark-x{ color: var(--x-color); font-weight:700; }
+  .rules-card .mark-o{ color: var(--o-color); font-weight:700; }
+
+  .rules-actions{
+    display:flex;
+    gap: 12px;
+    width: 100%;
+    margin-top: 22px;
+  }
+  .rules-actions .big-btn{ flex:1; padding: 13px 16px; font-size: 14px; }
+
+  /* ---------- GAME SCREEN ---------- */
+  .status-bar{
+    display:flex;
+    align-items:center;
+    gap: 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 18px;
+    margin-bottom: 22px;
+    font-size: 14px;
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .status-mark{
+    width: 26px;
+    height: 26px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: 17px;
+    border-radius: 6px;
+    transition: all .25s ease;
+    flex-shrink:0;
+  }
+  .status-mark.turn-x{ color: var(--x-color); background: var(--x-glow); }
+  .status-mark.turn-o{ color: var(--o-color); background: var(--o-glow); }
+
+  .status-text{ color: var(--muted); }
+  .status-text b{ color: var(--ink); font-weight: 500; }
+
+  .mega-board-wrap{
+    position: relative;
+    width: min(94vw, 560px);
+  }
+  .mega-board-wrap::before{
+    content: '';
+    display: block;
+    padding-top: 100%; /* forces a perfect square, no JS/timing dependency */
+  }
+
+  .mega-board{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 10px;
+    background: var(--panel-2);
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    position: absolute;
+    inset: 0;
+  }
+
+  .sub-board{ min-height: 0; min-width: 0; }
+  .cell{ min-height: 0; min-width: 0; }
+
+  .sub-board{
+    position: relative;
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 4px;
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    transition: opacity .3s ease, box-shadow .3s ease, border-color .3s ease, transform .2s ease;
+  }
+
+  .sub-board.active{
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px var(--gold), 0 0 18px var(--gold-glow);
+    animation: pulseFrame 2.2s ease-in-out infinite;
+  }
+
+  @keyframes pulseFrame{
+    0%, 100% { box-shadow: 0 0 0 1px var(--gold), 0 0 14px var(--gold-glow); }
+    50%      { box-shadow: 0 0 0 1px var(--gold), 0 0 22px var(--gold-glow); }
+  }
+
+  .sub-board.inactive{
+    opacity: 0.4;
+    filter: saturate(0.6);
+  }
+
+  .sub-board.finished{
+    opacity: 0.9;
+  }
+
+  .cell{
+    position: relative;
+    background: var(--panel);
+    border-radius: 4px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: clamp(20px, 7vw, 38px);
+    cursor: default;
+    user-select:none;
+    transition: background .15s ease, transform .1s ease;
+  }
+
+  .cell.mark-x{
+    color: var(--x-color);
+    text-shadow: 0 0 10px var(--x-glow);
+    -webkit-text-stroke: 0.5px var(--x-color);
+  }
+  .cell.mark-o{
+    color: var(--o-color);
+    text-shadow: 0 0 10px var(--o-glow);
+    -webkit-text-stroke: 0.5px var(--o-color);
+  }
+
+  .cell.playable{ cursor: pointer; }
+  .cell.playable:hover{
+    background: var(--line-soft);
+    transform: scale(1.04);
+  }
+
+  body.turn-x .cell.playable:hover::after{
+    content: '\00D7';
+    position:absolute;
+    color: var(--x-color);
+    opacity: 0.45;
+  }
+  body.turn-o .cell.playable:hover::after{
+    content: '\25CB';
+    position:absolute;
+    color: var(--o-color);
+    opacity: 0.45;
+    font-size: 0.85em;
+  }
+
+  .sub-board-overlay{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: clamp(34px, 9vw, 54px);
+    border-radius: 8px;
+    pointer-events:none;
+    opacity: 0;
+    transform: scale(0.5) rotate(-8deg);
+    animation: stampIn .32s ease forwards;
+  }
+  .sub-board-overlay.x{ color: var(--x-color); background: rgba(232,115,92,0.12); }
+  .sub-board-overlay.o{ color: var(--o-color); background: rgba(79,182,168,0.12); }
+  .sub-board-overlay.draw{
+    color: var(--muted);
+    background: rgba(125,136,150,0.10);
+    font-size: clamp(11px, 2.6vw, 14px);
+    letter-spacing: 0.15em;
+  }
+
+  @keyframes stampIn{
+    to{ opacity: 1; transform: scale(1) rotate(-4deg); }
+  }
+
+  .controls{
+    margin-top: 22px;
+    display:flex;
+    gap: 12px;
+  }
+
+  button.reset-btn{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 10px 22px;
+    cursor:pointer;
+    transition: all .2s ease;
+  }
+  button.reset-btn:hover{
+    color: var(--ink);
+    border-color: var(--gold);
+    box-shadow: 0 0 12px var(--gold-glow);
+  }
+
+  .end-overlay{
+    position: fixed;
+    inset:0;
+    background: rgba(10,13,17,0.82);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index: 50;
+    opacity: 0;
+    pointer-events:none;
+    transition: opacity .35s ease;
+  }
+  .end-overlay.show{ opacity: 1; pointer-events:auto; }
+
+  .end-card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 36px 40px;
+    text-align:center;
+    max-width: 320px;
+    transform: translateY(8px);
+    transition: transform .35s ease;
+  }
+  .end-overlay.show .end-card{ transform: translateY(0); }
+
+  .end-mark{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: 46px;
+    margin-bottom: 10px;
+  }
+  .end-mark.x{ color: var(--x-color); }
+  .end-mark.o{ color: var(--o-color); }
+  .end-mark.draw{ color: var(--muted); font-size: 20px; letter-spacing: 0.1em; }
+
+  .end-title{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: 19px;
+    margin: 0 0 6px;
+  }
+  .end-sub{
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0 0 22px;
+  }
+  .end-actions{ display:flex; gap: 10px; justify-content:center; flex-wrap:wrap; }
+
+  footer{
+    margin-top: 26px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-align:center;
+  }
+
+  @media (max-width: 420px){
+    .status-bar{ padding: 9px 14px; font-size: 12.5px; }
+    .mega-board{ gap: 7px; padding: 7px; }
+    .sub-board{ gap: 3px; padding: 3px; }
+    .rules-card{ padding: 20px 18px; font-size: 13px; }
+  }
+</style>
+</head>
+<body class="turn-x">
+
+  <!-- ========== HOME SCREEN ========== -->
+  <section class="screen visible" id="screen-home">
+    <div class="header">
+      <p class="eyebrow">Ultimate Tic-Tac-Toe</p>
+      <h1>九面三目 <span class="accent-x">×</span><span class="accent-o">○</span></h1>
+    </div>
+    <p class="home-tagline">通常の三目並べを9つ組み合わせた対戦ゲーム。置いた位置が、相手の次の盤面を決める。</p>
+
+    <div class="home-diagram" aria-hidden="true" id="homeDiagram"></div>
+
+    <div class="time-settings">
+      <p class="settings-label">持ち時間（各プレイヤー共通）</p>
+      <div class="time-options" id="timeOptions">
+        <div class="time-chip" data-seconds="0">なし</div>
+        <div class="time-chip" data-seconds="60">1分</div>
+        <div class="time-chip" data-seconds="180">3分</div>
+        <div class="time-chip" data-seconds="300">5分</div>
+        <div class="time-chip" data-seconds="600">10分</div>
+      </div>
+    </div>
+
+    <div class="home-buttons">
+      <div class="big-btn primary" id="goPlayBtn">プレイする</div>
+      <div class="big-btn secondary" id="goRulesBtn">ルール説明を見る</div>
+    </div>
+  </section>
+
+  <!-- ========== RULES SCREEN ========== -->
+  <section class="screen" id="screen-rules">
+    <div class="header">
+      <p class="eyebrow">How To Play</p>
+      <h1>ルール説明</h1>
+    </div>
+
+    <div class="rules-card">
+      <h2>盤面構成</h2>
+      <p>大きな3×3の盤面（大盤面）の各マスに、小さな3×3の三目並べ盤（小盤面）が配置されています。合計81マス。<span class="mark-x">×</span>が先手、<span class="mark-o">○</span>が後手です。</p>
+
+      <h2>最初の一手</h2>
+      <p>ゲーム開始時のみ、81マスのどこにでも自由に置けます。</p>
+
+      <h2>着手する盤面のルール</h2>
+      <p>2手目以降は、直前の相手が「小盤面の中で置いたマスの位置」によって、次に打つべき小盤面が決まります。</p>
+      <ul>
+        <li>例：相手が小盤面の右上（3番の位置）に置いた → 自分は大盤面の右上の小盤面で打つ</li>
+        <li>送られた小盤面がすでに決着済み（勝敗が決まった／引き分け）の場合は、決着していない好きな盤面に自由に打てます</li>
+      </ul>
+
+      <h2>小盤面の勝敗</h2>
+      <p>通常の三目並べと同じく、縦・横・斜めのいずれかに3つ並べたプレイヤーがその小盤面を獲得します。獲得済みの小盤面にはそれ以上置けません。全9マスが埋まり勝者がいない場合は、その小盤面は引き分けとなります。</p>
+
+      <h2>大盤面の勝敗</h2>
+      <p>獲得した小盤面は、大盤面ではそのプレイヤーの陣地として扱われます。大盤面で縦・横・斜めのいずれか3つの小盤面を獲得したプレイヤーの勝利です。すべての小盤面が決着し、大盤面でも勝者が決まらない場合はゲーム全体が引き分けになります。</p>
+
+      <h2>操作方法</h2>
+      <p>ゴールドの枠で光っている小盤面が、今打てる盤面です。置けるマスはカーソルを合わせると薄く記号が表示されます。打てない盤面・マスは選択できません。</p>
+    </div>
+
+    <div class="rules-actions">
+      <div class="big-btn secondary" id="backHomeBtn">ホームに戻る</div>
+      <div class="big-btn primary" id="rulesToPlayBtn">プレイする</div>
+    </div>
+  </section>
+
+  <!-- ========== GAME SCREEN ========== -->
+  <section class="screen" id="screen-game">
+    <div class="header">
+      <p class="eyebrow">Ultimate Tic-Tac-Toe</p>
+      <h1>九面三目 <span class="accent-x">×</span><span class="accent-o">○</span></h1>
+    </div>
+
+    <div class="clocks" id="clocksRow">
+      <div class="clock-box player-x" id="clockX">
+        <span class="clock-label">×</span>
+        <span class="clock-time" id="clockTimeX">--:--</span>
+      </div>
+      <div class="clock-box player-o" id="clockO">
+        <span class="clock-label">○</span>
+        <span class="clock-time" id="clockTimeO">--:--</span>
+      </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+      <div class="status-mark turn-x" id="statusMark">×</div>
+      <div class="status-text" id="statusText"><b>プレイヤー ×</b> の番です</div>
+    </div>
+
+    <div class="mega-board-wrap">
+      <div class="mega-board" id="megaBoard"></div>
+    </div>
+
+    <div class="controls">
+      <div class="big-btn secondary" id="gameHomeBtn" style="padding:10px 22px; font-size:13px;">ホームへ</div>
+      <button class="reset-btn" id="resetBtn">リセット</button>
+    </div>
+
+    <footer>盤面をクリックして着手 &middot; ゴールドの枠が着手可能な小盤面</footer>
+  </section>
+
+  <div class="end-overlay" id="endOverlay">
+    <div class="end-card">
+      <div class="end-mark" id="endMark"></div>
+      <p class="end-title" id="endTitle"></p>
+      <p class="end-sub" id="endSub">もう一度対戦しますか？</p>
+      <div class="end-actions">
+        <button class="reset-btn" id="endResetBtn">新しいゲーム</button>
+        <button class="reset-btn" id="endHomeBtn">ホームへ</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ---- 勝利ライン定義（横・縦・斜め） ----
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  // ---- ゲーム状態 ----
+  let boards = [];
+  let boardStatus = [];
+  let currentPlayer = 'X';
+  let activeBoard = null; // null = どこでも打てる
+  let globalWinner = null;
+  let gameOver = false;
+  let resultReported = false;
+  let endReason = null; // null | 'timeout'
+
+  // ---- 持ち時間（チェスクロック方式） ----
+  let timeLimitSeconds = 0; // 0 = 制限なし
+  let remainingTime = { X: 0, O: 0 };
+  let lastTick = null;
+
+  // ---- DOM参照：画面遷移 ----
+  const screens = {
+    home: document.getElementById('screen-home'),
+    rules: document.getElementById('screen-rules'),
+    game: document.getElementById('screen-game')
+  };
+
+  function showScreen(name){
+    Object.values(screens).forEach(s => s.classList.remove('visible'));
+    screens[name].classList.add('visible');
+  }
+
+  // ---- DOM参照：ゲーム画面 ----
+  const megaBoardEl = document.getElementById('megaBoard');
+  const statusText = document.getElementById('statusText');
+  const statusMark = document.getElementById('statusMark');
+  const resetBtn = document.getElementById('resetBtn');
+  const endOverlay = document.getElementById('endOverlay');
+  const endMark = document.getElementById('endMark');
+  const endTitle = document.getElementById('endTitle');
+  const endResetBtn = document.getElementById('endResetBtn');
+  const endHomeBtn = document.getElementById('endHomeBtn');
+  const endSub = document.getElementById('endSub');
+  const clocksRow = document.getElementById('clocksRow');
+  const clockX = document.getElementById('clockX');
+  const clockO = document.getElementById('clockO');
+  const clockTimeX = document.getElementById('clockTimeX');
+  const clockTimeO = document.getElementById('clockTimeO');
+
+  // ---- 持ち時間チップの選択 ----
+  const timeChips = Array.from(document.querySelectorAll('.time-chip'));
+  timeChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      timeChips.forEach(c => c.classList.remove('selected'));
+      chip.classList.add('selected');
+      timeLimitSeconds = parseInt(chip.dataset.seconds, 10);
+    });
+  });
+  timeChips[0].classList.add('selected'); // 初期値は「なし」
+
+  // ---- ナビゲーションボタン ----
+  document.getElementById('goPlayBtn').addEventListener('click', () => { showScreen('game'); initGame(); });
+  document.getElementById('goRulesBtn').addEventListener('click', () => showScreen('rules'));
+  document.getElementById('backHomeBtn').addEventListener('click', () => showScreen('home'));
+  document.getElementById('rulesToPlayBtn').addEventListener('click', () => { showScreen('game'); initGame(); });
+  document.getElementById('gameHomeBtn').addEventListener('click', () => showScreen('home'));
+  endHomeBtn.addEventListener('click', () => { endOverlay.classList.remove('show'); showScreen('home'); });
+
+  // ---- ホーム画面の飾り用ミニ盤面を生成 ----
+  (function buildHomeDiagram(){
+    const wrap = document.getElementById('homeDiagram');
+    for(let i=0;i<9;i++){
+      const mini = document.createElement('div');
+      mini.className = 'mini-sub';
+      for(let j=0;j<9;j++){
+        const c = document.createElement('div');
+        c.className = 'mini-cell';
+        mini.appendChild(c);
+      }
+      wrap.appendChild(mini);
+    }
+  })();
+
+  // ---- ゲーム初期化 ----
+  function initGame(){
+    boards = Array.from({length:9}, () => Array(9).fill(null));
+    boardStatus = Array(9).fill(null);
+    currentPlayer = 'X';
+    activeBoard = null;
+    globalWinner = null;
+    gameOver = false;
+    resultReported = false;
+    endReason = null;
+    endOverlay.classList.remove('show');
+
+    // 持ち時間の初期化
+    remainingTime = { X: timeLimitSeconds, O: timeLimitSeconds };
+    lastTick = null;
+    clocksRow.style.display = timeLimitSeconds > 0 ? 'flex' : 'none';
+
+    buildBoardDOM();
+    render();
+    updateClockDisplay();
+  }
+
+  // ---- クロック：経過時間を現在の手番プレイヤーの残り時間から差し引く ----
+  function flushClock(){
+    if(timeLimitSeconds <= 0 || gameOver) return;
+    const now = Date.now();
+    if(lastTick === null){ lastTick = now; return; }
+    const elapsed = (now - lastTick) / 1000;
+    lastTick = now;
+    remainingTime[currentPlayer] = Math.max(0, remainingTime[currentPlayer] - elapsed);
+    if(remainingTime[currentPlayer] <= 0){
+      handleTimeout(currentPlayer);
+    }
+  }
+
+  // ---- クロック：定期ティック（画面表示中のみ進行） ----
+  setInterval(() => {
+    if(timeLimitSeconds <= 0) return;
+    if(gameOver) return;
+    if(!screens.game.classList.contains('visible')) { lastTick = null; return; }
+    flushClock();
+    updateClockDisplay();
+  }, 200);
+
+  // ---- 時間切れ処理 ----
+  function handleTimeout(loser){
+    gameOver = true;
+    endReason = 'timeout';
+    globalWinner = (loser === 'X') ? 'O' : 'X';
+    render();
+  }
+
+  // ---- mm:ss形式に整形 ----
+  function formatTime(sec){
+    sec = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  }
+
+  // ---- クロック表示の更新 ----
+  function updateClockDisplay(){
+    if(timeLimitSeconds <= 0){
+      clocksRow.style.display = 'none';
+      return;
+    }
+    clocksRow.style.display = 'flex';
+    clockTimeX.textContent = formatTime(remainingTime.X);
+    clockTimeO.textContent = formatTime(remainingTime.O);
+    clockX.classList.toggle('active', currentPlayer === 'X' && !gameOver);
+    clockO.classList.toggle('active', currentPlayer === 'O' && !gameOver);
+    clockX.classList.toggle('low', remainingTime.X <= 10 && remainingTime.X > 0);
+    clockO.classList.toggle('low', remainingTime.O <= 10 && remainingTime.O > 0);
+  }
+
+  // ---- 盤面のDOM構造を一度だけ構築 ----
+  const subBoardEls = [];
+  const cellEls = []; // cellEls[b][c]
+
+  function buildBoardDOM(){
+    megaBoardEl.innerHTML = '';
+    subBoardEls.length = 0;
+    cellEls.length = 0;
+
+    for(let b=0; b<9; b++){
+      const sub = document.createElement('div');
+      sub.className = 'sub-board';
+      sub.dataset.board = b;
+
+      const cells = [];
+      for(let c=0; c<9; c++){
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.board = b;
+        cell.dataset.cell = c;
+        cell.addEventListener('click', onCellClick);
+        sub.appendChild(cell);
+        cells.push(cell);
+      }
+      cellEls.push(cells);
+      megaBoardEl.appendChild(sub);
+      subBoardEls.push(sub);
+    }
+  }
+
+  // ---- 3マスの勝者判定（共通ロジック：小盤面にも大盤面にも使用） ----
+  function checkWinner(arr){
+    for(const [a,b,c] of WIN_LINES){
+      if(arr[a] && arr[a] === arr[b] && arr[b] === arr[c]){
+        return arr[a];
+      }
+    }
+    return null;
+  }
+
+  // ---- クリック処理 ----
+  function onCellClick(e){
+    if(gameOver) return;
+
+    const b = parseInt(e.currentTarget.dataset.board, 10);
+    const c = parseInt(e.currentTarget.dataset.cell, 10);
+
+    if(!isMoveLegal(b, c)) return;
+
+    makeMove(b, c);
+  }
+
+  // ---- 着手可能かどうかの判定 ----
+  function isMoveLegal(b, c){
+    if(boards[b][c] !== null) return false;
+    if(boardStatus[b] !== null) return false;
+    if(activeBoard !== null && activeBoard !== b) return false;
+    return true;
+  }
+
+  // ---- 着手を実行 ----
+  function makeMove(b, c){
+    flushClock();
+    if(gameOver) return; // 手を打つ前に時間切れになっていた場合はここで打ち切り
+
+    boards[b][c] = currentPlayer;
+
+    const subWinner = checkWinner(boards[b]);
+    if(subWinner){
+      boardStatus[b] = subWinner;
+    } else if(boards[b].every(v => v !== null)){
+      boardStatus[b] = 'draw';
+    }
+
+    updateGlobalStatus();
+
+    if(!gameOver){
+      // 置いたマスの位置番号が、次に打つ小盤面を決める（元のルール）
+      const nextBoard = c;
+      activeBoard = (boardStatus[nextBoard] === null) ? nextBoard : null;
+
+      currentPlayer = (currentPlayer === 'X') ? 'O' : 'X';
+    }
+
+    render();
+  }
+
+  // ---- 大盤面（全体）の勝敗判定 ----
+  function updateGlobalStatus(){
+    const macroCells = boardStatus.map(s => (s === 'X' || s === 'O') ? s : null);
+    const winner = checkWinner(macroCells);
+
+    if(winner){
+      globalWinner = winner;
+      gameOver = true;
+      return;
+    }
+
+    const allDecided = boardStatus.every(s => s !== null);
+    if(allDecided){
+      globalWinner = 'draw';
+      gameOver = true;
+    }
+  }
+
+  // ---- 描画 ----
+  function render(){
+    for(let b=0; b<9; b++){
+      for(let c=0; c<9; c++){
+        const cellEl = cellEls[b][c];
+        const val = boards[b][c];
+        cellEl.classList.remove('mark-x','mark-o','playable');
+        cellEl.textContent = val === 'X' ? '×' : (val === 'O' ? '○' : '');
+        if(val === 'X') cellEl.classList.add('mark-x');
+        if(val === 'O') cellEl.classList.add('mark-o');
+
+        const legal = !gameOver && isMoveLegal(b, c);
+        if(legal) cellEl.classList.add('playable');
+      }
+
+      const sub = subBoardEls[b];
+      sub.classList.remove('active','inactive','finished');
+
+      const oldOverlay = sub.querySelector('.sub-board-overlay');
+      if(oldOverlay) oldOverlay.remove();
+
+      if(boardStatus[b] !== null){
+        sub.classList.add('finished');
+        const overlay = document.createElement('div');
+        if(boardStatus[b] === 'draw'){
+          overlay.className = 'sub-board-overlay draw';
+          overlay.textContent = '引分';
+        } else {
+          overlay.className = 'sub-board-overlay ' + (boardStatus[b] === 'X' ? 'x' : 'o');
+          overlay.textContent = boardStatus[b] === 'X' ? '×' : '○';
+        }
+        sub.appendChild(overlay);
+      } else if(!gameOver){
+        const isTarget = (activeBoard === null || activeBoard === b);
+        if(isTarget){
+          sub.classList.add('active');
+        } else {
+          sub.classList.add('inactive');
+        }
+      }
+    }
+
+    document.body.classList.toggle('turn-x', currentPlayer === 'X');
+    document.body.classList.toggle('turn-o', currentPlayer === 'O');
+    statusMark.classList.toggle('turn-x', currentPlayer === 'X');
+    statusMark.classList.toggle('turn-o', currentPlayer === 'O');
+    statusMark.textContent = currentPlayer === 'X' ? '×' : '○';
+
+    if(!gameOver){
+      const markLabel = currentPlayer === 'X' ? '×' : '○';
+      statusText.innerHTML = '<b>プレイヤー ' + markLabel + '</b> の番です' +
+        (activeBoard === null ? '（どの盤面にも着手可）' : '');
+    } else {
+      if(globalWinner === 'draw'){
+        statusText.innerHTML = '<b>引き分け</b>で終了しました';
+      } else {
+        const markLabel = globalWinner === 'X' ? '×' : '○';
+        statusText.innerHTML = endReason === 'timeout'
+          ? '<b>プレイヤー ' + markLabel + '</b> の勝利です（時間切れ）'
+          : '<b>プレイヤー ' + markLabel + '</b> の勝利です';
+      }
+      showEndScreen();
+    }
+
+    updateClockDisplay();
+  }
+
+  // ---- 終了画面表示 ----
+  function showEndScreen(){
+    if(globalWinner === 'draw'){
+      endMark.className = 'end-mark draw';
+      endMark.textContent = 'DRAW';
+      endTitle.textContent = '引き分けです';
+      endSub.textContent = 'もう一度対戦しますか？';
+    } else {
+      const isX = globalWinner === 'X';
+      endMark.className = 'end-mark ' + (isX ? 'x' : 'o');
+      endMark.textContent = isX ? '×' : '○';
+      endTitle.textContent = 'プレイヤー ' + (isX ? '×' : '○') + ' の勝利！';
+      endSub.textContent = endReason === 'timeout' ? '相手の時間切れによる勝利です' : 'もう一度対戦しますか？';
+    }
+    // GameBox: 対戦ごとに一度だけ結果を親画面へ通知。
+    if (!resultReported) {
+      resultReported = true;
+      if (window.parent !== window) window.parent.postMessage({type:'gamebox:result', summary:endTitle.textContent + (endReason === 'timeout' ? '（時間切れ）' : '')}, location.origin);
+    }
+    setTimeout(() => endOverlay.classList.add('show'), 260);
+  }
+
+  // ---- リセット処理 ----
+  resetBtn.addEventListener('click', initGame);
+  endResetBtn.addEventListener('click', initGame);
+})();
+</script>
+</body>
+</html>

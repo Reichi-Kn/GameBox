@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>量子五目並べ</title>
+<style>
+  :root{
+    --wood-light:#e3bd7d;
+    --wood-dark:#c99b53;
+    --line-color:#3b2a18;
+    --ink:#2a2118;
+    --black-stone-1:#3a3a3a;
+    --black-stone-2:#0a0a0a;
+    --white-stone-1:#ffffff;
+    --white-stone-2:#d9d2c4;
+    --accent:#8c3b2b;
+    --accent-soft:#c9694f;
+    --panel-bg:#f4ece0;
+    --panel-border:#cbb691;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:#20180f;
+    font-family:"Hiragino Sans","Yu Gothic",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    color:var(--ink);
+    overscroll-behavior:none;
+    touch-action:manipulation;
+  }
+  #app{
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:10px 10px calc(14px + var(--safe-bottom));
+    gap:8px;
+    max-width:520px;
+    margin:0 auto;
+  }
+  h1{
+    font-size:1.15rem;
+    margin:2px 0 0;
+    letter-spacing:.05em;
+    color:#f4ece0;
+    font-weight:700;
+  }
+  .status-row{
+    width:100%;
+    display:flex;
+    justify-content:center;
+    gap:10px;
+  }
+  .obs-badge{
+    flex:1;
+    max-width:180px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    background:var(--panel-bg);
+    border:1px solid var(--panel-border);
+    border-radius:10px;
+    padding:6px 8px;
+    font-size:.85rem;
+    font-weight:600;
+  }
+  .obs-badge .dot{
+    width:14px; height:14px; border-radius:50%;
+    border:1px solid rgba(0,0,0,.35);
+  }
+  .dot.black{ background:radial-gradient(circle at 35% 30%, var(--black-stone-1), var(--black-stone-2)); }
+  .dot.white{ background:radial-gradient(circle at 35% 30%, var(--white-stone-1), var(--white-stone-2)); }
+
+  .turn-indicator{
+    width:100%;
+    text-align:center;
+    padding:8px 10px;
+    border-radius:10px;
+    font-size:1rem;
+    font-weight:700;
+    letter-spacing:.03em;
+    background:var(--panel-bg);
+    border:1px solid var(--panel-border);
+    transition:background .2s;
+  }
+  .turn-indicator.black-turn{ background:#2a2118; color:#f4ece0; border-color:#000; }
+  .turn-indicator.white-turn{ background:#f4ece0; color:#2a2118; }
+
+  #board-wrap{
+    width:100%;
+    display:flex;
+    justify-content:center;
+    touch-action:none;
+  }
+  #board-container{
+    width:100%;
+    max-width:480px;
+    aspect-ratio:1/1;
+    border-radius:8px;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);
+    overflow:hidden;
+  }
+  #board-canvas{
+    display:block;
+    width:100%;
+    height:100%;
+  }
+
+  .panel{
+    width:100%;
+    background:var(--panel-bg);
+    border:1px solid var(--panel-border);
+    border-radius:12px;
+    padding:10px;
+  }
+  .panel-label{
+    font-size:.78rem;
+    color:#6b5c42;
+    margin-bottom:6px;
+    font-weight:600;
+  }
+  .stone-choices{
+    display:flex;
+    gap:8px;
+  }
+  .stone-btn{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:2px;
+    padding:10px 6px;
+    border-radius:10px;
+    border:2px solid var(--panel-border);
+    background:#fffaf0;
+    font-size:.95rem;
+    font-weight:700;
+    color:var(--ink);
+    min-height:56px;
+  }
+  .stone-btn .swatch{
+    width:26px; height:26px; border-radius:50%;
+    border:1px solid rgba(0,0,0,.4);
+    margin-bottom:2px;
+  }
+  .stone-btn.selected{
+    border-color:var(--accent);
+    background:#fdece6;
+    box-shadow:0 0 0 2px rgba(140,59,43,.25) inset;
+  }
+  .stone-btn:disabled{
+    opacity:.35;
+  }
+
+  .action-row{
+    display:flex;
+    gap:8px;
+    width:100%;
+  }
+  .btn{
+    flex:1;
+    padding:12px 8px;
+    border-radius:10px;
+    border:none;
+    font-size:.95rem;
+    font-weight:700;
+    color:#fff;
+    background:var(--accent);
+  }
+  .btn.secondary{
+    background:#6b5c42;
+  }
+  .btn.ghost{
+    background:transparent;
+    color:#f4ece0;
+    border:1px solid #6b5c42;
+  }
+  .btn:disabled{
+    opacity:.4;
+  }
+  .hint{
+    width:100%;
+    text-align:center;
+    font-size:.78rem;
+    color:#c9b892;
+    min-height:1em;
+  }
+
+  .bottom-row{
+    display:flex;
+    gap:8px;
+    width:100%;
+  }
+
+  /* Modal */
+  .modal-overlay{
+    position:fixed; inset:0;
+    background:rgba(0,0,0,.55);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:50;
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal-box{
+    background:var(--panel-bg);
+    border-radius:14px;
+    max-width:420px;
+    width:100%;
+    max-height:82vh;
+    overflow-y:auto;
+    padding:18px;
+    border:1px solid var(--panel-border);
+  }
+  .modal-box h2{
+    margin-top:0;
+    font-size:1.15rem;
+    color:var(--accent);
+  }
+  .modal-box h3{
+    font-size:.95rem;
+    margin:14px 0 4px;
+    color:#6b5c42;
+  }
+  .modal-box p, .modal-box li{
+    font-size:.88rem;
+    line-height:1.55;
+  }
+  .modal-box ul{ padding-left:1.2em; margin:4px 0; }
+  .modal-close{
+    margin-top:14px;
+    width:100%;
+  }
+
+  /* Result modal specifics */
+  #result-title{
+    font-size:1.5rem;
+    text-align:center;
+    margin:4px 0 8px;
+  }
+  #result-detail{
+    text-align:center;
+    font-size:.92rem;
+    color:#6b5c42;
+    margin-bottom:14px;
+  }
+
+  .decision-overlay{
+    width:100%;
+    text-align:center;
+    font-size:.85rem;
+    color:#c9b892;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>量子五目並べ</h1>
+
+  <div class="status-row">
+    <div class="obs-badge"><span class="dot black"></span><span>黒：観測 <span id="black-obs-count">5</span>/5</span></div>
+    <div class="obs-badge"><span class="dot white"></span><span>白：観測 <span id="white-obs-count">5</span>/5</span></div>
+  </div>
+
+  <div id="turn-indicator" class="turn-indicator black-turn">黒のターン</div>
+
+  <div id="board-wrap">
+    <div id="board-container">
+      <canvas id="board-canvas"></canvas>
+    </div>
+  </div>
+
+  <div class="hint" id="hint-text">交点をタップして量子石を置いてください</div>
+
+  <div class="panel" id="stone-panel">
+    <div class="panel-label">使用する量子石</div>
+    <div class="stone-choices" id="stone-choices">
+      <!-- buttons injected -->
+    </div>
+  </div>
+
+  <div class="panel" id="decision-panel" style="display:none;">
+    <div class="panel-label">観測しますか？</div>
+    <div class="action-row">
+      <button class="btn" id="btn-observe">観測する</button>
+      <button class="btn secondary" id="btn-skip-observe">観測せず次へ</button>
+    </div>
+  </div>
+
+  <div class="bottom-row">
+    <button class="btn ghost" id="btn-rules">ルール説明</button>
+    <button class="btn ghost" id="btn-reset">リセット</button>
+  </div>
+</div>
+
+<!-- Rules Modal -->
+<div class="modal-overlay" id="rules-modal">
+  <div class="modal-box">
+    <h2>ルール説明</h2>
+
+    <h3>量子石とは</h3>
+    <p>置いた時点では黒と白のどちらになるか確定していない、特殊な碁石です。「観測」することで、決められた確率にしたがって黒か白のどちらかに確定します。</p>
+
+    <h3>石の種類と確率</h3>
+    <ul>
+      <li>Q90（黒プレイヤー用）：観測すると90%の確率で黒、10%で白</li>
+      <li>Q70（黒プレイヤー用）：観測すると70%の確率で黒、30%で白</li>
+      <li>Q30（白プレイヤー用）：観測すると30%の確率で黒、70%で白</li>
+      <li>Q10（白プレイヤー用）：観測すると10%の確率で黒、90%で白</li>
+    </ul>
+
+    <h3>石を置く順番</h3>
+    <p>黒：1手目はQ90、2手目はQ70、3手目以降はQ90かQ70を自由に選択できます。</p>
+    <p>白：1手目はQ10、2手目はQ30、3手目以降はQ10かQ30を自由に選択できます。</p>
+
+    <h3>観測とは</h3>
+    <p>石を置いた直後、そのプレイヤーだけが「観測する」を選べます。観測すると盤面上の未確定の量子石がすべて一斉に黒・白へ確定します。観測権はターンが変わると相手には引き継がれません。</p>
+
+    <h3>観測回数</h3>
+    <p>黒・白ともに、ゲーム中に観測できるのは5回までです。五目が成立しなかった観測も1回として消費されます。</p>
+
+    <h3>五目の成立条件</h3>
+    <p>観測によって石の色が確定した瞬間、縦・横・斜め（右下がり・左下がり）のいずれかに同じ色の石が5個以上連続していれば、その色の勝利です。五目が成立しなければ、盤面はすべて観測前の量子状態に戻ります。</p>
+
+    <h3>黒と白が同時に五目になった場合</h3>
+    <p>1回の観測で黒・白の両方に五目が成立した場合は、その観測を行ったプレイヤーの勝利になります。</p>
+
+    <button class="btn modal-close" id="btn-close-rules">閉じる</button>
+  </div>
+</div>
+
+<!-- Result Modal -->
+<div class="modal-overlay" id="result-modal">
+  <div class="modal-box">
+    <div id="result-title">黒の勝利！</div>
+    <div id="result-detail">観測によって五目が成立しました</div>
+    <button class="btn" id="btn-play-again">もう一度遊ぶ</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     定数・状態管理
+  ========================================================= */
+  const BOARD_LINES = 9; // 9本の線 = 81個の交点
+  const MAX_OBSERVATIONS = 5;
+  const COL_LABELS = ["A","B","C","D","E","F","G","H","I"];
+
+  const STONE_INFO = {
+    Q90: { owner:"black", prob:0.9, label:"90%" },
+    Q70: { owner:"black", prob:0.7, label:"70%" },
+    Q30: { owner:"white", prob:0.3, label:"30%" },
+    Q10: { owner:"white", prob:0.1, label:"10%" }
+  };
+
+  let board = [];          // 9x9, null または {type:'Q90'...}
+  let currentPlayer = "black"; // 'black' | 'white'
+  let blackMoveCount = 0;
+  let whiteMoveCount = 0;
+  let blackObsLeft = MAX_OBSERVATIONS;
+  let whiteObsLeft = MAX_OBSERVATIONS;
+  let selectedStoneType = "Q90";
+  let awaitingDecision = false; // 石を置いた直後、観測するか選択中か
+  let gameOver = false;
+  let confirmedOverlay = null; // 観測で勝敗が付いた時の確定盤面(表示用)
+
+  /* =========================================================
+     DOM参照
+  ========================================================= */
+  const canvas = document.getElementById("board-canvas");
+  const ctx = canvas.getContext("2d");
+  const boardContainer = document.getElementById("board-container");
+  const turnIndicatorEl = document.getElementById("turn-indicator");
+  const blackObsCountEl = document.getElementById("black-obs-count");
+  const whiteObsCountEl = document.getElementById("white-obs-count");
+  const stoneChoicesEl = document.getElementById("stone-choices");
+  const decisionPanelEl = document.getElementById("decision-panel");
+  const stonePanelEl = document.getElementById("stone-panel");
+  const hintTextEl = document.getElementById("hint-text");
+  const btnObserve = document.getElementById("btn-observe");
+  const btnSkipObserve = document.getElementById("btn-skip-observe");
+  const btnReset = document.getElementById("btn-reset");
+  const btnRules = document.getElementById("btn-rules");
+  const btnCloseRules = document.getElementById("btn-close-rules");
+  const rulesModal = document.getElementById("rules-modal");
+  const resultModal = document.getElementById("result-modal");
+  const resultTitleEl = document.getElementById("result-title");
+  const resultDetailEl = document.getElementById("result-detail");
+  const btnPlayAgain = document.getElementById("btn-play-again");
+
+  let geo = null; // 盤面の描画に使う座標情報
+
+  /* =========================================================
+     初期化・リセット
+  ========================================================= */
+  function resetGame(){
+    board = Array.from({length:BOARD_LINES}, () => Array(BOARD_LINES).fill(null));
+    currentPlayer = "black";
+    blackMoveCount = 0;
+    whiteMoveCount = 0;
+    blackObsLeft = MAX_OBSERVATIONS;
+    whiteObsLeft = MAX_OBSERVATIONS;
+    selectedStoneType = "Q90";
+    awaitingDecision = false;
+    gameOver = false;
+    confirmedOverlay = null;
+    resultModal.classList.remove("open");
+    updateUI();
+    drawBoard();
+  }
+
+  /* =========================================================
+     盤面描画
+  ========================================================= */
+  function setupCanvas(){
+    const dpr = window.devicePixelRatio || 1;
+    const size = boardContainer.clientWidth;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    canvas.style.width = size + "px";
+    canvas.style.height = size + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const margin = size * 0.09;
+    const gridSize = size - margin * 2;
+    const spacing = gridSize / (BOARD_LINES - 1);
+    geo = { size, margin, gridSize, spacing };
+    drawBoard();
+  }
+
+  function pointXY(row, col){
+    return {
+      x: geo.margin + col * geo.spacing,
+      y: geo.margin + row * geo.spacing
+    };
+  }
+
+  function drawBoard(){
+    if(!geo) return;
+    const { size, margin, gridSize, spacing } = geo;
+
+    // 木目調の背景
+    const bgGrad = ctx.createLinearGradient(0,0,size,size);
+    bgGrad.addColorStop(0, "#e9c789");
+    bgGrad.addColorStop(1, "#cf9f5c");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0,0,size,size);
+
+    // 罫線
+    ctx.strokeStyle = "#3b2a18";
+    ctx.lineWidth = Math.max(1, size*0.0018);
+    for(let i=0;i<BOARD_LINES;i++){
+      const p1 = pointXY(i,0);
+      const p2 = pointXY(i,BOARD_LINES-1);
+      ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+      const p3 = pointXY(0,i);
+      const p4 = pointXY(BOARD_LINES-1,i);
+      ctx.beginPath(); ctx.moveTo(p3.x,p3.y); ctx.lineTo(p4.x,p4.y); ctx.stroke();
+    }
+
+    // 星
+    ctx.fillStyle = "#3b2a18";
+    const starPts = [[2,2],[2,6],[6,2],[6,6],[4,4]];
+    starPts.forEach(([r,c])=>{
+      const p = pointXY(r,c);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(2, spacing*0.07), 0, Math.PI*2);
+      ctx.fill();
+    });
+
+    // 座標ラベル
+    ctx.fillStyle = "#3b2a18";
+    ctx.font = `${Math.max(10, spacing*0.28)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for(let c=0;c<BOARD_LINES;c++){
+      const p = pointXY(0,c);
+      ctx.fillText(COL_LABELS[c], p.x, margin*0.45);
+    }
+    for(let r=0;r<BOARD_LINES;r++){
+      const p = pointXY(r,0);
+      ctx.fillText(String(r+1), margin*0.45, p.y);
+    }
+
+    drawAllStones();
+  }
+
+  function drawAllStones(){
+    if(!geo) return;
+    for(let r=0;r<BOARD_LINES;r++){
+      for(let c=0;c<BOARD_LINES;c++){
+        const cell = board[r][c];
+        if(!cell) continue;
+        const confirmedColor = confirmedOverlay ? confirmedOverlay[r][c] : null;
+        drawStone(r, c, cell.type, confirmedColor);
+      }
+    }
+  }
+
+  function drawStone(row, col, type, confirmedColor){
+    const { x, y } = pointXY(row, col);
+    const r = geo.spacing * 0.42;
+
+    if(confirmedColor){
+      // 観測で確定した最終結果（黒 or 白の碁石として表示）
+      const grad = ctx.createRadialGradient(x - r*0.3, y - r*0.3, r*0.1, x, y, r);
+      if(confirmedColor === "black"){
+        grad.addColorStop(0, "#4a4a4a");
+        grad.addColorStop(1, "#050505");
+      } else {
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(1, "#cfc7b8");
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI*2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = confirmedColor === "black" ? "#000" : "rgba(0,0,0,.35)";
+      ctx.stroke();
+      return;
+    }
+
+    // 量子石（未確定）の表示
+    const info = STONE_INFO[type];
+    const blackRatio = info.prob; // 黒になる確率が高いほど黒寄りの見た目にする
+
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI*2);
+    const grad = ctx.createLinearGradient(x-r, y-r, x+r, y+r);
+    const darkStop = Math.min(0.95, blackRatio + 0.05);
+    grad.addColorStop(0, shadeColor(darkStop));
+    grad.addColorStop(1, shadeColor(Math.max(0.05, blackRatio - 0.25)));
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 未確定を示す破線の輪郭
+    ctx.setLineDash([r*0.35, r*0.25]);
+    ctx.lineWidth = Math.max(1.2, r*0.09);
+    ctx.strokeStyle = "rgba(140,59,43,0.85)";
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ラベル（確率）
+    const textColor = blackRatio >= 0.5 ? "#f4ece0" : "#2a2118";
+    ctx.fillStyle = textColor;
+    ctx.font = `700 ${Math.max(9, r*0.62)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(info.label, x, y);
+  }
+
+  function shadeColor(blackRatio){
+    // blackRatio 0(白)〜1(黒) をグレースケールに変換
+    const v = Math.round(255 * (1 - blackRatio));
+    return `rgb(${v},${v},${v})`;
+  }
+
+  /* =========================================================
+     タップ処理 → 石の配置
+  ========================================================= */
+  function handleBoardTap(evt){
+    if(gameOver || awaitingDecision || !geo) return;
+    const rect = canvas.getBoundingClientRect();
+    const touch = evt.changedTouches ? evt.changedTouches[0] : evt;
+    const x = touch.clientX - rect.left;
+    const y = touch.clientY - rect.top;
+
+    const col = Math.round((x - geo.margin) / geo.spacing);
+    const row = Math.round((y - geo.margin) / geo.spacing);
+    if(row < 0 || row >= BOARD_LINES || col < 0 || col >= BOARD_LINES) return;
+
+    placeStone(row, col);
+  }
+
+  function placeStone(row, col){
+    if(board[row][col]) return; // 既に石がある交点には置けない
+    if(!isStoneTypeAllowed(selectedStoneType)) return;
+
+    board[row][col] = { type: selectedStoneType, owner: currentPlayer };
+
+    if(currentPlayer === "black") blackMoveCount++; else whiteMoveCount++;
+
+    drawBoard();
+
+    const obsLeft = currentPlayer === "black" ? blackObsLeft : whiteObsLeft;
+    if(obsLeft > 0){
+      awaitingDecision = true;
+      updateUI();
+    } else {
+      hintTextEl.textContent = "観測回数がありません。次のターンへ進みます。";
+      proceedToNextTurn();
+    }
+  }
+
+  /* =========================================================
+     量子石選択
+  ========================================================= */
+  function isStoneTypeAllowed(type){
+    const options = getAvailableStoneTypes(currentPlayer);
+    return options.includes(type);
+  }
+
+  function getAvailableStoneTypes(player){
+    const moveCount = player === "black" ? blackMoveCount : whiteMoveCount;
+    if(player === "black"){
+      if(moveCount === 0) return ["Q90"];
+      if(moveCount === 1) return ["Q70"];
+      return ["Q90","Q70"];
+    } else {
+      if(moveCount === 0) return ["Q10"];
+      if(moveCount === 1) return ["Q30"];
+      return ["Q10","Q30"];
+    }
+  }
+
+  function selectStoneType(type){
+    if(!isStoneTypeAllowed(type)) return;
+    selectedStoneType = type;
+    renderStoneChoices();
+  }
+
+  function renderStoneChoices(){
+    const options = currentPlayer === "black" ? ["Q90","Q70"] : ["Q10","Q30"];
+    const allowed = getAvailableStoneTypes(currentPlayer);
+    if(!allowed.includes(selectedStoneType)){
+      selectedStoneType = allowed[0];
+    }
+
+    stoneChoicesEl.innerHTML = "";
+    options.forEach(type=>{
+      const info = STONE_INFO[type];
+      const btn = document.createElement("button");
+      btn.className = "stone-btn" + (selectedStoneType === type ? " selected" : "");
+      btn.disabled = !allowed.includes(type) || awaitingDecision || gameOver;
+
+      const swatch = document.createElement("div");
+      swatch.className = "swatch";
+      const grad = `linear-gradient(135deg, ${shadeColor(Math.min(0.95, info.prob+0.05))}, ${shadeColor(Math.max(0.05, info.prob-0.25))})`;
+      swatch.style.background = grad;
+
+      const label = document.createElement("div");
+      label.textContent = `${type}（${info.label}）`;
+
+      btn.appendChild(swatch);
+      btn.appendChild(label);
+      btn.addEventListener("click", ()=> selectStoneType(type));
+      stoneChoicesEl.appendChild(btn);
+    });
+  }
+
+  /* =========================================================
+     ターン管理
+  ========================================================= */
+  function proceedToNextTurn(){
+    awaitingDecision = false;
+    currentPlayer = currentPlayer === "black" ? "white" : "black";
+
+    if(isBoardFull() && blackObsLeft === 0 && whiteObsLeft === 0){
+      endGame("draw", "盤面が埋まり、双方とも観測できなくなりました");
+      return;
+    }
+
+    updateUI();
+  }
+
+  function isBoardFull(){
+    for(let r=0;r<BOARD_LINES;r++){
+      for(let c=0;c<BOARD_LINES;c++){
+        if(!board[r][c]) return false;
+      }
+    }
+    return true;
+  }
+
+  /* =========================================================
+     観測
+  ========================================================= */
+  function decideColorByProbability(type){
+    const prob = STONE_INFO[type].prob; // 黒になる確率
+    return Math.random() < prob ? "black" : "white";
+  }
+
+  function observe(){
+    if(gameOver) return;
+    const obsLeft = currentPlayer === "black" ? blackObsLeft : whiteObsLeft;
+    if(obsLeft <= 0) return;
+
+    // 観測回数を消費
+    if(currentPlayer === "black") blackObsLeft--; else whiteObsLeft--;
+
+    // 全ての量子石を確率にしたがって一斉に確定
+    const tempGrid = Array.from({length:BOARD_LINES}, ()=>Array(BOARD_LINES).fill(null));
+    for(let r=0;r<BOARD_LINES;r++){
+      for(let c=0;c<BOARD_LINES;c++){
+        const cell = board[r][c];
+        if(cell){
+          tempGrid[r][c] = decideColorByProbability(cell.type);
+        }
+      }
+    }
+
+    const result = judgeWinner(tempGrid);
+
+    if(result){
+      confirmedOverlay = tempGrid;
+      drawBoard();
+      endGame(result.winner, result.detail);
+      return;
+    }
+
+    // 五目不成立 → 量子状態に戻す（board自体は元々量子石のままなので変更不要）
+    awaitingDecision = false;
+    hintTextEl.textContent = "五目は成立しませんでした。石は量子状態に戻ります。";
+    currentPlayer = currentPlayer === "black" ? "white" : "black";
+
+    if(isBoardFull() && blackObsLeft === 0 && whiteObsLeft === 0){
+      endGame("draw", "盤面が埋まり、双方とも観測できなくなりました");
+      return;
+    }
+
+    updateUI();
+  }
+
+  /* =========================================================
+     五目判定・勝敗判定
+  ========================================================= */
+  const DIRECTIONS = [
+    [0,1],   // 横
+    [1,0],   // 縦
+    [1,1],   // 右下がり斜め
+    [1,-1]   // 左下がり斜め
+  ];
+
+  function countInDirection(grid, row, col, dr, dc, color){
+    let count = 0;
+    let r = row, c = col;
+    while(r>=0 && r<BOARD_LINES && c>=0 && c<BOARD_LINES && grid[r][c] === color){
+      count++;
+      r += dr; c += dc;
+    }
+    return count;
+  }
+
+  function checkFiveInRow(grid, color){
+    for(let r=0;r<BOARD_LINES;r++){
+      for(let c=0;c<BOARD_LINES;c++){
+        if(grid[r][c] !== color) continue;
+        for(const [dr,dc] of DIRECTIONS){
+          // 直前のマスが同色なら、そこから既に数えているので二重計算を避ける
+          const pr = r - dr, pc = c - dc;
+          const prevSame = pr>=0 && pr<BOARD_LINES && pc>=0 && pc<BOARD_LINES && grid[pr][pc] === color;
+          if(prevSame) continue;
+          const len = countInDirection(grid, r, c, dr, dc, color);
+          if(len >= 5) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function judgeWinner(grid){
+    const blackWins = checkFiveInRow(grid, "black");
+    const whiteWins = checkFiveInRow(grid, "white");
+
+    if(blackWins && whiteWins){
+      // 同時成立 → 観測したプレイヤーの勝利
+      return { winner: currentPlayer, detail: "黒・白の両方が同時に五目になりました。観測したプレイヤーの勝利です。" };
+    }
+    if(blackWins){
+      return { winner: "black", detail: "観測によって五目が成立しました。" };
+    }
+    if(whiteWins){
+      return { winner: "white", detail: "観測によって五目が成立しました。" };
+    }
+    return null;
+  }
+
+  function endGame(winner, detail){
+    gameOver = true;
+    awaitingDecision = false;
+    if(winner === "black"){
+      resultTitleEl.textContent = "黒の勝利！";
+    } else if(winner === "white"){
+      resultTitleEl.textContent = "白の勝利！";
+    } else {
+      resultTitleEl.textContent = "引き分け";
+    }
+    resultDetailEl.textContent = detail;
+    // GameBox: 対戦結果を親画面へ通知（単独起動時は何もしない）。
+    if (window.parent !== window) window.parent.postMessage({type:"gamebox:result", summary:resultTitleEl.textContent}, location.origin);
+    resultModal.classList.add("open");
+    updateUI();
+  }
+
+  /* =========================================================
+     UI更新
+  ========================================================= */
+  function updateUI(){
+    blackObsCountEl.textContent = blackObsLeft;
+    whiteObsCountEl.textContent = whiteObsLeft;
+
+    turnIndicatorEl.textContent = currentPlayer === "black" ? "黒のターン" : "白のターン";
+    turnIndicatorEl.classList.toggle("black-turn", currentPlayer === "black");
+    turnIndicatorEl.classList.toggle("white-turn", currentPlayer === "white");
+
+    renderStoneChoices();
+
+    if(awaitingDecision && !gameOver){
+      decisionPanelEl.style.display = "block";
+      stonePanelEl.style.opacity = "0.5";
+      const obsLeft = currentPlayer === "black" ? blackObsLeft : whiteObsLeft;
+      btnObserve.disabled = obsLeft <= 0;
+      hintTextEl.textContent = "石を置きました。観測しますか？";
+    } else {
+      decisionPanelEl.style.display = "none";
+      stonePanelEl.style.opacity = "1";
+      if(!gameOver && hintTextEl.textContent === ""){
+        hintTextEl.textContent = "交点をタップして量子石を置いてください";
+      }
+    }
+
+    if(gameOver){
+      hintTextEl.textContent = "ゲーム終了";
+    }
+  }
+
+  /* =========================================================
+     イベント登録
+  ========================================================= */
+  canvas.addEventListener("click", handleBoardTap);
+  canvas.addEventListener("touchend", (e)=>{ e.preventDefault(); handleBoardTap(e); }, { passive:false });
+
+  btnObserve.addEventListener("click", observe);
+  btnSkipObserve.addEventListener("click", ()=>{
+    hintTextEl.textContent = "";
+    proceedToNextTurn();
+  });
+
+  btnReset.addEventListener("click", ()=>{
+    if(confirm("盤面をリセットして最初から始めますか？")) resetGame();
+  });
+
+  btnRules.addEventListener("click", ()=> rulesModal.classList.add("open"));
+  btnCloseRules.addEventListener("click", ()=> rulesModal.classList.remove("open"));
+  rulesModal.addEventListener("click", (e)=>{ if(e.target === rulesModal) rulesModal.classList.remove("open"); });
+
+  btnPlayAgain.addEventListener("click", resetGame);
+
+  window.addEventListener("resize", setupCanvas);
+
+  /* =========================================================
+     起動
+  ========================================================= */
+  resetGame();
+  setupCanvas();
+})();
+</script>
+</body>
+</html>
