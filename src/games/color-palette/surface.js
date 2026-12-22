@@ -5,13 +5,14 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 export function createSurface(width=540,height=360){
   const n=width*height;
-  return {width,height,d:new Float32Array(n),r:new Float32Array(n),g:new Float32Array(n),b:new Float32Array(n),z:new Float32Array(n),rgba:new Uint8ClampedArray(n*4)};
+  return {width,height,d:new Float32Array(n),r:new Float32Array(n),g:new Float32Array(n),b:new Float32Array(n),z:new Float32Array(n),dominant:new Int16Array(n),strength:new Float32Array(n),blend:new Float32Array(n),rgba:new Uint8ClampedArray(n*4)};
 }
 export function renderSurface(marks,buffer=createSurface()){
-  const {width:w,height:h,d,r,g,b,z,rgba}=buffer,sx=w/WIDTH,sy=h/HEIGHT;
-  d.fill(0);r.fill(0);g.fill(0);b.fill(0);z.fill(0);rgba.fill(0);
+  const {width:w,height:h,d,r,g,b,z,dominant,strength,blend,rgba}=buffer,sx=w/WIDTH,sy=h/HEIGHT;
+  d.fill(0);r.fill(0);g.fill(0);b.fill(0);z.fill(0);dominant.fill(-1);strength.fill(0);blend.fill(1);rgba.fill(0);
   let left=w-1,right=0,top=h-1,bottom=0;
-  for(const m of marks){
+  for(let markIndex=0;markIndex<marks.length;markIndex++){
+    const m=marks[markIndex];
     // A compact, smooth kernel joins nearby paint into one liquid contour.
     const cx=m.x*sx,cy=m.y*sy;
     const a=Math.max(3,m.rx*2.55),bb=Math.max(3,m.ry*2.55),co=Math.cos(m.angle),si=Math.sin(m.angle);
@@ -26,6 +27,10 @@ export function renderSurface(marks,buffer=createSurface()){
         const q=u*u+v*v;if(q>=1)continue;
         const t=1-q,k=t*t*t,i=y*w+x;
         d[i]+=k;r[i]+=k*m.color[0];g[i]+=k*m.color[1];b[i]+=k*m.color[2];
+        if(k>strength[i]){strength[i]=k;dominant[i]=markIndex;}
+        // A newly placed pigment stays distinct, even if its silhouette
+        // overlaps existing paint. Stroke diffusion later relaxes this edge.
+        if(k>.004)blend[i]=Math.min(blend[i],m.blend??0);
       }
     }
   }
@@ -60,11 +65,20 @@ export function renderSurface(marks,buffer=createSurface()){
     const highlight=spec+broad+bounce;
     const out=i*4;
     for(let c=0;c<3;c++){
-      const base=channels[c][i]/den;
+      const average=channels[c][i]/den;
+      const unmixed=marks[dominant[i]].color[c];
+      const base=unmixed+(average-unmixed)*blend[i];
       const shaded=base*shade*rim;
       rgba[out+c]=clamp(shaded+(255-shaded)*highlight,0,255);
     }
     rgba[out+3]=Math.round(alpha*255);
   }
   return buffer;
+}
+
+export function samplePigment(buffer,marks,x,y){
+  const i=Math.floor(y)*buffer.width+Math.floor(x),den=buffer.d[i];
+  if(!den||buffer.dominant[i]<0)return null;
+  const mark=marks[buffer.dominant[i]],t=buffer.blend[i];
+  return [buffer.r,buffer.g,buffer.b].map((channel,c)=>mark.color[c]+(channel[i]/den-mark.color[c])*t);
 }

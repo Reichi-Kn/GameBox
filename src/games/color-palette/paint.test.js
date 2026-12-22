@@ -26,3 +26,17 @@ test('halving shrinks paint without changing color or previous undo snapshots',(
  shrinkPaint(marks);assert.ok(marks[0].rx<snapshot[0].rx);assert.deepEqual(marks[0].color,snapshot[0].color);
  assert.notEqual(marks[0].rx,snapshot[0].rx);
 });
+test('resting finger leaves every pigment untouched',()=>{
+  const marks=[];addDrop(marks,[20,80,210]);addDrop(marks,[255,255,255]);
+  const before=copyPaint(marks),point={x:180,y:120};
+  assert.equal(stirPaint(marks,point,point,[90,140,220],0),0);
+  assert.deepEqual(marks,before);
+});
+test('short rub mixes slowly and paint cannot drift far from its resting place',()=>{
+  const marks=[];addDrop(marks,[20,80,210]);addDrop(marks,[255,255,255]);
+  const target=[90,140,220];let p=stirPaint(marks,{x:140,y:120},{x:220,y:120},target,0);
+  assert.ok(p>0&&p<.06);
+  assert.ok(marks.some(m=>Math.abs(m.color[0]-target[0])>30));
+  for(let i=0;i<80;i++)p=stirPaint(marks,{x:135,y:120},{x:250,y:120},target,p);
+  assert.ok(marks.every(m=>Math.hypot(m.x-m.anchorX,m.y-m.anchorY)<=13.00001));
+});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {addDrop,finishPaint,stirPaint} from './paint.js';
-import {createSurface,renderSurface} from './surface.js';
+import {createSurface,renderSurface,samplePigment} from './surface.js';
 function connectedComponents(buffer) {
   const {width:w,height:h,rgba}=buffer;
   const seen=new Uint8Array(w*h);let count=0;
@@ -35,4 +35,21 @@ test('multiple mixed pigments are a continuous paint body, not beads',()=>{
   const surface=renderSurface(marks,createSurface(360,240));
   assert.equal(connectedComponents(surface),1);
   renderSurface([],surface);assert.ok(surface.rgba.every(x=>x===0));
+});
+
+test('new dabs retain separate colors even in the overlapping surface',()=>{
+  const marks=[],red=[230,30,30],blue=[30,60,230];
+  addDrop(marks,red);finishPaint(marks,red);addDrop(marks,blue);
+  const surface=renderSurface(marks,createSurface(360,240));
+  let overlap=0;
+  for(let y=0;y<240;y++)for(let x=0;x<360;x++){
+    const i=y*360+x;
+    if(surface.d[i]<.3||surface.blend[i]!==0)continue;
+    const averageR=surface.r[i]/surface.d[i];
+    if(averageR<=40||averageR>=220)continue;
+    overlap++;
+    const color=samplePigment(surface,marks,x,y);
+    assert.ok(color.every((v,i)=>Math.abs(v-red[i])<.001)||color.every((v,i)=>Math.abs(v-blue[i])<.001));
+  }
+  assert.ok(overlap>10);
 });
