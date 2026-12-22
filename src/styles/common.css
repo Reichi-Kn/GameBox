@@ -40,7 +40,7 @@ button, select { cursor: pointer }
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; font-size: 26px; font-weight: 850; letter-spacing: -1px }
-.brand svg { margin-right: 10px }
+.brand img { border-radius: 25%; margin-right: 10px }
 .brand-accent { color: var(--brand) }
 nav { display: flex; margin-left: auto; gap: 4px }
 nav a {
@@ -155,7 +155,7 @@ footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px
   #app { padding-bottom: var(--bar) }
   .site-header { padding: 8px 16px }
   .brand { margin-right: auto; font-size: 23px }
-  .brand svg { width: 36px; height: 36px }
+  .brand img { width: 36px; height: 36px }
   nav {
     position: fixed;
     z-index: 10;
