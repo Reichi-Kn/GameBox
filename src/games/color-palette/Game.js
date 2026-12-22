@@ -1,4 +1,5 @@
 import {pigments,emptyRecipe,total,mix,hex,matchScore,makeTarget,half} from './logic.js';
+import {W,H,copyPaint,addDrop,shrinkPaint,stirPaint,finishPaint,drawPaint} from './paint.js';
 export function mount(root,{best,finish}) {
   const css=document.createElement('link');
   css.rel='stylesheet';css.href=new URL('./style.css',import.meta.url).href;document.head.append(css);
@@ -7,26 +8,33 @@ export function mount(root,{best,finish}) {
     <div class="cp-progress" aria-label="ラウンド進捗"></div>
     <div class="cp-board">
       <div class="cp-target"><div class="cp-label">お題 <span data-round></span></div><div class="cp-swatch" data-target></div><div class="cp-code" data-targethex></div></div>
-      <div class="cp-work"><div class="cp-label">作った色 <span data-amount></span></div><div class="cp-dish" data-dish aria-label="ドラッグして絵の具を混ぜる"><div class="cp-paint" data-paint></div><div class="cp-drops" data-drops></div><span data-hint>下の絵の具を選んでね</span></div><div class="cp-code" data-yourhex>—</div></div>
+      <div class="cp-work"><div class="cp-label">作った色 <span data-amount></span></div><div class="cp-dish" data-dish aria-label="ドラッグして絵の具を混ぜる"><canvas data-paint aria-hidden="true"></canvas><span data-hint>下の絵の具を選んでね</span></div><div class="cp-mix-meter"><div data-mixbar></div></div><div class="cp-code" data-yourhex>—</div></div>
     </div>
     <div class="cp-palette" aria-label="絵の具"></div>
-    <div class="cp-actions"><button data-undo>↶ 戻す</button><button data-clear>洗う</button><button data-half>半分にする</button><button data-mix>混ぜる</button></div>
-    <div class="cp-footer"><p data-status aria-live="polite">絵の具を追加して、ドラッグまたは「混ぜる」で混色。</p><button class="cp-primary" data-submit>採点する</button></div>
+    <div class="cp-actions"><button data-undo>↶ 戻す</button><button data-clear>洗う</button><button data-half>半分にする</button><button data-mix>自動混色</button></div>
+    <div class="cp-footer"><p data-status aria-live="polite">絵の具を追加して、指でこすって混ぜよう。</p><button class="cp-primary" data-submit>採点する</button></div>
     <section class="cp-result" data-result hidden aria-live="polite"></section>
-    <details class="cp-help"><summary>遊び方</summary><p>絵の具をタップして少しずつ追加します。混ぜると色が変わります。お題に近づいたら採点しましょう。全3問の平均点がスコアです。半分にすると色を変えずに量を減らせます。</p></details>
+    <details class="cp-help"><summary>遊び方</summary><p>絵の具をタップして少しずつ追加します。絵の具の上を指でこすって混ぜます。自動混色も使えます。お題に近づいたら採点しましょう。全3問の平均点がスコアです。半分にすると色を変えずに量を減らせます。</p></details>
   </div>`;
   const ui=root.querySelector('.color-palette'), $=s=>ui.querySelector(s);
-  const dish=$('[data-dish]'), paint=$('[data-paint]'), drops=$('[data-drops]'), palette=$('.cp-palette');
-  let recipe,target,stack,blended,round,scores,locked,finished,drag=null,stroke=0;
-  const max=3, count=v=>Number(v.toFixed(2)).toString();
+  const dish=$('[data-dish]'), paint=$('[data-paint]'), palette=$('.cp-palette');
+  let recipe,target,stack,blended,round,scores,locked,finished,drag=null,progress=0,marks=[],cursor=null;
+  const max=3, count=v=>v>0&&v<.01?'<0.01':Number(v.toFixed(2)).toString();
+  function draw(){drawPaint(paint,marks,cursor);}
+  function resize(){
+    const box=dish.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+    paint.width=Math.max(1,Math.round(box.width*dpr));paint.height=Math.max(1,Math.round(box.height*dpr));draw();
+  }
+  const observer=new ResizeObserver(resize);observer.observe(dish);
+  function point(e){const r=dish.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
   pigments.forEach((p,i)=>{
     const button=document.createElement('button');
     button.className='cp-pigment';button.type='button';button.style.setProperty('--pigment',hex(p.rgb));
     button.innerHTML=`<span class="cp-chip"></span><span class="cp-name">${p.name}</span><span class="cp-count">0</span>`;
-    button.onclick=()=>{if(locked)return;save();recipe[i]++;blended=false;stroke=0;render();};
+    button.onclick=()=>{if(locked)return;save();recipe[i]++;addDrop(marks,p.rgb);blended=false;progress=0;render();};
     palette.append(button);
   });
-  function save(){stack.push({recipe:[...recipe],blended});}
+  function save(){stack.push({recipe:[...recipe],blended,progress,marks:copyPaint(marks)});}
   function render(){
     const n=total(recipe), color=mix(recipe);
     $('[data-round]').textContent=`${round} / ${max}`;
@@ -35,18 +43,7 @@ export function mount(root,{best,finish}) {
     $('[data-amount]').textContent=n?`${count(n)} 滴`:'0 滴';
     $('[data-best]').textContent=best==null?'—':Number(best).toFixed(1);
     $('.cp-progress').innerHTML=Array.from({length:max},(_,i)=>`<span class="${i<round-1?'done':i===round-1?'current':''}"></span>`).join('');
-    const showBlend=blended&&n;
-    paint.style.background=showBlend?hex(color):'transparent';
-    paint.style.opacity=showBlend?'1':'0';
-    drops.replaceChildren();
-    if(!showBlend) recipe.forEach((v,i)=>{
-      if(!v)return;const dot=document.createElement('i');
-      dot.style.background=hex(pigments[i].rgb);
-      dot.style.setProperty('--size',`${24+Math.min(48,Math.sqrt(v)*12)}px`);
-      dot.style.left=`${22+((i*37)%60)}%`;dot.style.top=`${24+((i*23)%53)}%`;
-      drops.append(dot);
-    });
-    $('[data-hint]').textContent=!n?'下の絵の具を選んでね':!blended?'指でこすって混ぜよう':'';
+    renderMix();draw();
     $('[data-yourhex]').textContent=locked?hex(color):'';
     [...palette.children].forEach((b,i)=>{
       b.querySelector('.cp-count').textContent=count(recipe[i]);
@@ -59,17 +56,38 @@ export function mount(root,{best,finish}) {
     $('[data-mix]').disabled=locked||!n||blended;
     $('[data-submit]').disabled=locked||!n||!blended;
   }
-  function stir(){if(locked||!total(recipe)||blended)return;save();blended=true;stroke=0;render();paint.animate?.([{transform:'scale(.75) rotate(-8deg)'},{transform:'scale(1) rotate(0deg)'}],{duration:300,easing:'ease-out'});}
+  function renderMix(){
+    const n=total(recipe);
+    $('[data-mixbar]').style.width=`${Math.round(progress*100)}%`;
+    $('[data-hint]').textContent=!n?'下の絵の具を選んでね':blended?'':`指で混ぜる • ${Math.round(progress*100)}%`;
+    $('[data-mix]').disabled=locked||!n||blended;
+    $('[data-submit]').disabled=locked||!n||!blended;
+  }
+  function stir(){
+    if(locked||!total(recipe)||blended)return;
+    save();progress=1;blended=true;finishPaint(marks,mix(recipe));render();
+  }
   $('[data-mix]').onclick=stir;
-  dish.onpointerdown=e=>{if(locked||!total(recipe)||blended)return;drag={x:e.clientX,y:e.clientY,id:e.pointerId};dish.setPointerCapture(e.pointerId);};
-  dish.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;stroke+=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;drops.style.transform=`rotate(${stroke*.6}deg)`;if(stroke>=110){drag=null;drops.style.transform='';stir();}};
-  dish.onpointerup=dish.onpointercancel=()=>{drag=null;drops.style.transform='';};
-  $('[data-undo]').onclick=()=>{const old=stack.pop();if(old){recipe=old.recipe;blended=old.blended;stroke=0;render();}};
-  $('[data-clear]').onclick=()=>{save();recipe=emptyRecipe();blended=false;stroke=0;render();};
-  $('[data-half]').onclick=()=>{save();recipe=half(recipe);stroke=0;render();};
+  dish.onpointerdown=e=>{
+    if(locked||!total(recipe)||drag)return;
+    cursor=point(e);drag={...cursor,id:e.pointerId,saved:false};dish.setPointerCapture(e.pointerId);draw();
+  };
+  dish.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const to=point(e);
+    if(Math.hypot(to.x-drag.x,to.y-drag.y)<.5)return;
+    if(!drag.saved){save();drag.saved=true;$('[data-undo]').disabled=false;}
+    progress=stirPaint(marks,drag,to,mix(recipe),progress);
+    blended=progress>=1;
+    Object.assign(drag,to);cursor=to;renderMix();draw();
+  };
+  dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=()=>{drag=null;cursor=null;draw();};
+  $('[data-undo]').onclick=()=>{const old=stack.pop();if(old){recipe=old.recipe;blended=old.blended;progress=old.progress;marks=old.marks;render();}};
+  $('[data-clear]').onclick=()=>{save();recipe=emptyRecipe();marks=[];blended=false;progress=0;render();};
+  $('[data-half]').onclick=()=>{save();recipe=half(recipe);shrinkPaint(marks);render();};
   function next(){
-    recipe=emptyRecipe();target=makeTarget(round);stack=[];blended=false;locked=false;drag=null;stroke=0;
-    $('[data-result]').hidden=true;$('[data-status]').textContent='絵の具を追加して、ドラッグまたは「混ぜる」で混色。';render();
+    recipe=emptyRecipe();target=makeTarget(round);stack=[];blended=false;locked=false;drag=null;cursor=null;progress=0;marks=[];
+    $('[data-result]').hidden=true;$('[data-status]').textContent='絵の具を追加して、指でこすって混ぜよう。';render();
   }
   function start(){round=1;scores=[];finished=false;next();}
   $('[data-submit]').onclick=()=>{
@@ -84,6 +102,7 @@ export function mount(root,{best,finish}) {
     $('[data-next]').onclick=()=>{if(last)start();else{round++;next();}};
     render();result.scrollIntoView({block:'nearest',behavior:'smooth'});
   };
-  start();
-  return ()=>{css.remove();dish.onpointerdown=dish.onpointermove=dish.onpointerup=dish.onpointercancel=null;};
+  start();resize();
+  return ()=>{observer.disconnect();css.remove();dish.onpointerdown=dish.onpointermove=dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=null;};
 }
+
