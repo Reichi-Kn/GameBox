@@ -20,7 +20,8 @@ export function mount(root,{best,finish}) {
   const dish=$('[data-dish]'), paint=$('[data-paint]'), palette=$('.cp-palette');
   let recipe,target,stack,blended,round,scores,locked,finished,drag=null,progress=0,marks=[],cursor=null;
   const max=3, count=v=>v>0&&v<.01?'<0.01':Number(v.toFixed(2)).toString();
-  function draw(){drawPaint(paint,marks,cursor);}
+  let frame=0;
+  function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawPaint(paint,marks,cursor);});}
   function resize(){
     const box=dish.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
     paint.width=Math.max(1,Math.round(box.width*dpr));paint.height=Math.max(1,Math.round(box.height*dpr));draw();
@@ -103,6 +104,6 @@ export function mount(root,{best,finish}) {
     render();result.scrollIntoView({block:'nearest',behavior:'smooth'});
   };
   start();resize();
-  return ()=>{observer.disconnect();css.remove();dish.onpointerdown=dish.onpointermove=dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=null;};
+  return ()=>{observer.disconnect();if(frame)cancelAnimationFrame(frame);css.remove();dish.onpointerdown=dish.onpointermove=dish.onpointerup=dish.onpointercancel=dish.onlostpointercapture=null;};
 }
 

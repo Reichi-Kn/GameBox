@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {addDrop,finishPaint,stirPaint} from './paint.js';
+import {createSurface,renderSurface} from './surface.js';
+function connectedComponents(buffer) {
+  const {width:w,height:h,rgba}=buffer;
+  const seen=new Uint8Array(w*h);let count=0;
+  for(let i=0;i<w*h;i++){
+    if(seen[i]||rgba[i*4+3]<128)continue;
+    count++;const queue=[i];seen[i]=1;
+    for(let pos=0;pos<queue.length;pos++){
+      const p=queue[pos];
+      for(const n of [p-w,p+w,p%w?p-1:-1,p%w<w-1?p+1:-1]){
+        if(n>=0&&n<w*h&&!seen[n]&&rgba[n*4+3]>=128){seen[n]=1;queue.push(n);}
+      }
+    }
+  }
+  return count;
+}
+test('a single dab renders as one connected, softly shaded shape',()=>{
+  const marks=[];addDrop(marks,[225,50,68]);
+  const surface=renderSurface(marks,createSurface(360,240));
+  assert.equal(connectedComponents(surface),1);
+  assert.ok(surface.rgba.some((v,i)=>i%4===3&&v>0&&v<255));
+  assert.equal(surface.rgba[3],0);
+});
+test('multiple mixed pigments are a continuous paint body, not beads',()=>{
+  const marks=[];[[227,61,50],[225,44,126],[33,60,90]].forEach(c=>addDrop(marks,c));
+  let p=0;const target=[150,50,100];
+  for(let i=0;i<12;i++){
+    p=stirPaint(marks,{x:120,y:120},{x:240,y:140},target,p);
+    p=stirPaint(marks,{x:240,y:140},{x:120,y:120},target,p);
+  }
+  finishPaint(marks,target);
+  const surface=renderSurface(marks,createSurface(360,240));
+  assert.equal(connectedComponents(surface),1);
+  renderSurface([],surface);assert.ok(surface.rgba.every(x=>x===0));
+});
