@@ -1,0 +1,30 @@
+# GameBox
+ゲームを個別モジュールとして追加できるWebゲームポータルです。現在は「色の記憶」を収録しています。
+
+## VS Code で開く
+1. ZIPを解凍し、VS Codeで `GameBox` フォルダを開く。
+2. Node.jsをインストールしていない場合は、先にNode.jsをインストールする。
+3. VS Codeのターミナルで `npm run dev` を実行する（依存パッケージのインストール不要）。
+4. ブラウザで http://localhost:5173 を開く。停止は Ctrl+C。
+5. `npm test` で基本ロジックをテストする。
+
+## 構成
+- `src/main.js`：アプリ起動
+- `src/App.js`：画面管理、ルーティング、共通処理
+- `src/games/registry.js`：ゲーム一覧の登録
+- `src/games/memory/`：ゲーム本体・ロジック・専用CSS
+- `src/components/GameCard.js`：共通カード
+- `src/storage.js`：端末内のスコア・履歴・お気に入り保存
+- `src/styles/common.css`：共通デザイン
+
+## 新しいゲームを追加
+1. `src/games/my-game/` フォルダを作る。
+2. `Game.js` を作り、`mount(root, context)` 関数をエクスポートする。
+3. `registry.js` の `games` に `{ id:'my-game', title:'新しいゲーム', description:'説明', category:'パズル', icon:'✦', accent:'#8b83fb', duration:'約2分', load:()=>import('./my-game/Game.js') }` を追加する。IDは重複禁止。
+4. `mount` 内で root に画面を描画し、クリア時に `context.finish(score, '結果の説明')` を一度呼ぶ。スコアは高い方がベスト。`context.best` は以前のベスト、`context.back()` でホームに戻る。
+5. `mount` の返り値にはタイマー、イベントリスナー、専用CSSなどを解除する関数を指定する。CSSはゲーム固有のクラス配下に限定する。
+
+## GitHub
+新しく空の `GameBox` リポジトリを作成し、解凍したフォルダをVS Codeで開いて初期化・コミット・公開（またはプッシュ）してください。最初は非公開リポジトリを推奨します。公開する場合、GitHub Pages の設定で `main` ブランチの `/ (root)` を選べばビルドなしで動く構成です。GitHub Pagesが利用可能なプラン・公開設定か確認してください。
+
+この初版は外部パッケージ不要のES Modules（JavaScript）構成です。プレイ履歴はブラウザ単位で保存され、端末間同期・アカウント連携はまだありません。既存のゲームは未移植です。
