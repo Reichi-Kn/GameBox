@@ -80,3 +80,16 @@ test('rubbing spreads the paint progressively into a round body without moving i
   assert.ok(Math.hypot(end.x-start.x,end.y-start.y)<15);
   assert.equal(connectedComponents(field),1);
 });
+
+test('fresh tube paint has greater sculpted relief than worked pigment',()=>{
+  const marks=[];addDrop(marks,[225,44,126]);
+  const field=createSurface(360,240);
+  renderSurface(marks,field);
+  const rawHeight=field.z.reduce((max,z)=>Math.max(max,z),0);
+  assert.ok(rawHeight>22);
+  // Compare the same geometry with the freshness removed.
+  for(const m of marks)m.blend=1;
+  renderSurface(marks,field);
+  const workedHeight=field.z.reduce((max,z)=>Math.max(max,z),0);
+  assert.ok(rawHeight>workedHeight*1.4);
+});

@@ -9,12 +9,19 @@ export function addDrop(marks,color){
   const index=marks.length;
   const cx=index?180+Math.cos(index*2.39996)*65:180;
   const cy=index?120+Math.sin(index*2.39996)*55:120;
-  // Multiple overlapping marks create a single organic, deformable dab.
-  for(let i=0;i<6;i++){
-    const a=i*2.39996,r=i?4+1.3*i:0;
-    const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
-    marks.push({x,y,anchorX:x,anchorY:y,rx:18+i*.75,ry:15+i*.6,
-      angle:a,color:[...color],blend:0,mass:1/6,stretch:0,baseRX:18+i*.75,baseRY:15+i*.6});
+  // A squeezed tube leaves a compact, curled ribbon with a tapered end,
+  // instead of a symmetric liquid droplet. The marks are hidden geometry.
+  const ribbon=[
+    [-9,9,16,13,.15],[-13,-3,16,12,-1.03],
+    [-2,-10,16,11,-.32],[11,-4,14,11,.55],
+    [13,8,12,9,1.6],[21,-13,8,4.8,-.76]
+  ];
+  const rotation=.27*Math.sin(index*1.31);
+  const co=Math.cos(rotation),si=Math.sin(rotation);
+  for(const [ox,oy,rx,ry,a] of ribbon){
+    const x=cx+ox*co-oy*si,y=cy+ox*si+oy*co;
+    marks.push({x,y,anchorX:x,anchorY:y,rx,ry,angle:a+rotation,
+      color:[...color],blend:0,mass:1/6,stretch:0,baseRX:rx,baseRY:ry});
   }
   // Bound the rendering cost in long sessions.
   if(marks.length>150)marks.splice(0,6);
