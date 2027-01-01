@@ -1,11 +1,12 @@
 import {LEVELS,calc,generate} from './logic.js';
+import {TUTORIALS,BASIC_SYMBOLS,keyLabel} from './tutorials.js';
 
 const MODES={
   normal:{title:'通常プレイ',description:'時間制限なし。ヒントを使いながらじっくり考えよう。'},
   timed:{title:'タイムアタック',description:'60秒で何問解けるか挑戦。正解数を競おう。'},
 };
 const DURATION=60_000;
-const BEST_KEY='gamebox-number-make-bests';
+const BEST_KEY='gamebox-number-make-bests-v2';
 
 export function mount(root,context){
   const css=document.createElement('link');
@@ -44,7 +45,7 @@ export function mount(root,context){
     root.innerHTML=`<div class="nm nm-menu">
       <button class="nm-menu-back" data-back>‹ モード選択</button>
       <div class="nm-mode-tag">${MODES[mode].title}</div>
-      <h2>レベル選択</h2><p class="nm-menu-sub">使える記号と数字の数が変わるよ</p>
+      <h2>レベル選択</h2><p class="nm-menu-sub">数字はすべて4個。！を押すと記号の使い方を確認できるよ。</p>
       <div class="nm-level-list" data-levels></div>
     </div>`;
     el('back').onclick=showModes;
@@ -52,8 +53,71 @@ export function mount(root,context){
       const b=button('','nm-level-card',()=>startGame(i));
       const record=bestFor(mode,i);
       b.innerHTML=`<span class="nm-level-tile">Lv.${i+1}</span><span class="nm-level-copy"><strong>${l.name}</strong><span>${l.desc} · 数字${l.n}個</span></span><span class="nm-level-best">${record?'★ '+record+'問':''}</span>`;
-      return b;
+      const row=document.createElement('div');row.className='nm-level-row';
+      const info=button('!','nm-level-info',()=>showInfo(i));
+      info.setAttribute('aria-label','Lv.'+(i+1)+' の記号と使い方');info.title='記号と使い方';
+      row.append(b,info);return row;
     }));
+  }
+  function showInfo(i){
+    stopTimers();screen='info';
+    const l=LEVELS[i];
+    root.innerHTML=`<div class="nm nm-menu nm-info">
+      <button class="nm-menu-back" data-back>‹ レベル選択</button>
+      <div class="nm-mode-tag">Lv.${i+1} · ${l.name}</div>
+      <h2>記号の使い方</h2><p class="nm-menu-sub">このレベルで使用できる記号</p>
+      <div class="nm-symbol-list" data-symbols></div>
+      <button class="nm-next" data-start>このレベルで遊ぶ</button>
+    </div>`;
+    el('back').onclick=()=>showLevels();
+    el('start').onclick=()=>startGame(i);
+    const list=el('symbols');
+    const rows=BASIC_SYMBOLS.filter(b=>b.tokens.every(t=>l.ops.includes(t))).map(b=>({...b}));
+    for(const [op,t] of Object.entries(TUTORIALS))if(l.ops.includes(op))rows.push({...t,name:t.title,op});
+    for(const item of rows){
+      const card=document.createElement('article');card.className='nm-symbol-card';
+      card.innerHTML=`<div class="nm-symbol-head"><span class="nm-symbol-tile">${item.symbol}</span><div><strong>${item.name}</strong><div class="nm-symbol-example">${item.example}</div></div></div><p>${item.description}</p>`;
+      if(item.op)card.append(button('練習する','nm-tutorial-button',()=>showTutorial(i,item.op)));
+      list.append(card);
+    }
+  }
+  function showTutorial(i,op){
+    stopTimers();screen='tutorial';
+    const tutorial=TUTORIALS[op];let input=[],feedback='';
+    root.innerHTML=`<div class="nm nm-menu nm-practice">
+      <button class="nm-menu-back" data-back>‹ 記号の使い方</button>
+      <div class="nm-mode-tag">チュートリアル</div><h2>${tutorial.title}</h2>
+      <p class="nm-menu-sub">${tutorial.description}</p>
+      <section class="nm-practice-card"><span class="nm-label">例題</span><strong>${tutorial.example}</strong>
+      <div class="nm-practice-progress" data-progress></div>
+      <div class="nm-practice-instruction" data-instruction></div>
+      <div class="nm-expression" data-expression aria-live="polite"><div class="nm-expr" data-expr>?</div><div class="nm-value" data-value>記号と数字を選ぼう</div></div>
+      <div class="nm-practice-keys" data-keys></div><div class="nm-practice-feedback" data-feedback aria-live="polite"></div>
+      </section>
+      <button class="nm-next" data-done hidden>記号の一覧へ</button><button class="nm-action nm-result-back" data-reset>もう一度練習</button>
+    </div>`;
+    const completed=()=>input.length===tutorial.sequence.length;
+    function renderPractice(){
+      const done=completed(),next=tutorial.sequence[input.length];
+      el('progress').replaceChildren(...tutorial.sequence.map((_,j)=>{const d=document.createElement('span');d.className='nm-dot'+(j<input.length?' on':'');return d;}));
+      el('instruction').textContent=done?tutorial.success:tutorial.steps[input.length];
+      el('expr').textContent=input.length?input.map(format).join(' '):'?';
+      const val=calc(input);
+      el('value').textContent=done?'正解！ ＝ '+val:val===null?'入力中':'＝ '+val;
+      el('expression').classList.toggle('win',done);
+      el('feedback').textContent=feedback;
+      el('keys').replaceChildren(...tutorial.choices.map(token=>{
+        const b=button(keyLabel(token),'nm-practice-key'+(token===next?' suggested':''),()=>{
+          if(completed())return;
+          if(token!==tutorial.sequence[input.length]){feedback='光っているボタンを押してみよう。';renderPractice();return;}
+          input.push(token);feedback='';renderPractice();
+        });b.disabled=done||input.includes(token);return b;
+      }));
+      el('done').hidden=!done;
+    }
+    el('back').onclick=()=>showInfo(i);el('done').onclick=()=>showInfo(i);
+    el('reset').onclick=()=>{input=[];feedback='';renderPractice();};
+    renderPractice();
   }
   function startGame(i){
     stopTimers();screen='play';level=i;round=1;puzzle=null;score=0;best=bestFor(mode,level);
@@ -122,8 +186,8 @@ export function mount(root,context){
     const ops=LEVELS[level].ops;
     el('ops').style.gridTemplateColumns='repeat('+Math.min(6,ops.length)+',minmax(0,1fr))';
     el('ops').replaceChildren(...ops.map(o=>{
-      const b=button(o==='abs('?'|x|':o,'nm-operator'+(['√','^','²','!','∛','abs('].includes(o)?' special':''),()=>{if(!active()||won)return;if(tokens.length<70){tokens.push({v:o});update();}});
-      if(o==='abs(')b.title='絶対値。最後に ) を入力';b.disabled=won;return b;
+      const b=button(keyLabel(o),'nm-operator'+(['√','^','²','!'].includes(o)?' special':''),()=>{if(!active()||won)return;if(tokens.length<70){tokens.push({v:o});update();}});
+      if(TUTORIALS[o])b.title=TUTORIALS[o].title;b.disabled=won;return b;
     }));
     const val=calc(tokens.map(t=>t.v));
     el('expr').textContent=tokens.length?tokens.map(t=>format(t.v)).join(' '):'?';
@@ -152,8 +216,8 @@ export function mount(root,context){
   function showHint(){
     if(mode!=='normal'||won||!active())return;
     hintOpen=!hintOpen;const h=el('hint');h.replaceChildren();const message=document.createElement('div');
-    const solution=puzzle.solution,special=solution.find(x=>['√','²','^','!','∛','abs('].includes(x));
-    message.textContent=special?'解答例では「'+(special==='abs('?'絶対値':special)+'」を使うよ。':'解答例では '+solution.find(x=>['＋','−','×','÷'].includes(x))+' を使うよ。';
+    const solution=puzzle.solution,special=solution.find(x=>['√','²','^','!'].includes(x));
+    message.textContent=special?'解答例では「'+keyLabel(special)+'」を使うよ。':'解答例では '+solution.find(x=>['＋','−','×','÷'].includes(x))+' を使うよ。';
     h.append(message,button('解答例を見る','nm-action',()=>{message.textContent=solution.map(format).join(' ')+' ＝ '+puzzle.target;}));render();
   }
   showModes();
