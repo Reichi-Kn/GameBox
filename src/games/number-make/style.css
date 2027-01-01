@@ -1,0 +1,33 @@
+.nm{--nm-soft:#eeeaf5;--nm-tile:#ded4f6;--nm-tile-text:#4e3b76;--nm-accent:#a89ad8;--nm-accent-shadow:#8979bf;--nm-green:#e3f1ea;--nm-green-text:#386e56;max-width:500px;margin:0 auto;padding:4px 8px 20px;color:var(--text);font-variant-numeric:tabular-nums}
+:root[data-theme=dark] .nm{--nm-soft:#302b40;--nm-tile:#554976;--nm-tile-text:#f4edff;--nm-accent:#aa99dd;--nm-accent-shadow:#72629c;--nm-green:#293f38;--nm-green-text:#c0e8d2}
+.nm button{border:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.nm button:active:not(:disabled){transform:scale(.96)}
+.nm button:disabled{cursor:default;opacity:.4}
+.nm-top{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-weight:800;font-size:13px;letter-spacing:.07em;color:var(--muted)}
+.nm-score{margin-left:auto;border-radius:30px;padding:6px 12px;background:var(--nm-soft);color:var(--text);letter-spacing:0}.nm-best{font-size:12px;white-space:nowrap;letter-spacing:0}
+.nm-label{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+.nm-levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.nm-level{padding:11px 0;background:var(--nm-soft);border-radius:12px;font-size:14px;font-weight:750}
+.nm-level.active{background:var(--nm-accent);color:#fff;box-shadow:0 3px 0 var(--nm-accent-shadow)}
+.nm-desc{display:flex;justify-content:space-between;align-items:center;margin:14px 0 10px;color:var(--muted);font-size:13px;font-weight:650}
+.nm-target{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:16px 12px 17px;text-align:center;box-shadow:var(--shadow)}
+.nm-target .nm-label{letter-spacing:.2em;font-size:12px}
+.nm-big{font-size:clamp(64px,16vw,90px);line-height:1.06;letter-spacing:-4px;font-weight:800;margin:3px 0 12px}
+.nm-dots{display:flex;justify-content:center;gap:6px}.nm-dot{width:8px;height:8px;border-radius:50%;background:var(--line)}.nm-dot.on{background:var(--nm-accent)}
+.nm-expression{margin:14px 0;background:var(--nm-soft);border:2px solid transparent;border-radius:18px;min-height:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 8px;gap:5px}
+.nm-expression.win{background:var(--nm-green);border-color:#83c4a0}.nm-expr{font-weight:750;font-size:clamp(20px,5vw,29px);overflow-wrap:anywhere;max-width:100%;min-height:30px}
+.nm-value{font-size:14px;color:var(--muted)}.nm-expression.win .nm-value{color:var(--nm-green-text);font-weight:800}
+.nm-numbers,.nm-ops{display:grid;gap:8px}.nm-numbers{margin:8px 0 14px}
+.nm-number{height:62px;border-radius:15px;background:var(--nm-tile);box-shadow:0 4px 0 var(--nm-accent-shadow);font-size:30px;font-weight:780;color:var(--nm-tile-text)}
+.nm-number:disabled{box-shadow:none}
+.nm-ops{margin-top:8px}
+.nm-operator{height:44px;border-radius:11px;background:var(--panel);box-shadow:0 2px 0 var(--line);border:1px solid var(--line)!important;font-weight:700;font-size:23px}
+.nm-operator.special{background:var(--nm-green);color:var(--nm-green-text)}
+.nm-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:20px}
+.nm .nm-action{background:transparent;border:1px solid var(--line);border-radius:12px;font-size:13px;padding:11px 2px;font-weight:650}
+.nm-next{width:100%;background:var(--nm-accent);color:white;border-radius:14px;font-weight:750;font-size:16px;margin-top:12px;padding:13px;box-shadow:0 3px 0 var(--nm-accent-shadow)}
+.nm-next.clear{background:#65ad87;box-shadow:0 3px 0 #4a926b}
+.nm-hint{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;line-height:1.7;font-size:14px}
+.nm-hint[hidden]{display:none}.nm-hint .nm-action{background:var(--nm-soft);padding:7px 10px;margin-top:7px}
+.nm-rule{text-align:center;color:var(--muted);font-size:13px;margin:15px 0 0;line-height:1.6}
+@media(max-height:780px){.nm-top{margin-bottom:10px}.nm-target{padding:10px}.nm-big{font-size:58px}.nm-expression{min-height:72px;margin:10px 0}.nm-number{height:53px}.nm-operator{height:40px}.nm-actions{margin-top:15px}.nm-level{padding:9px 0}}
