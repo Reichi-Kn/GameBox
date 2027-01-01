@@ -2,7 +2,7 @@
 :root[data-theme=dark] .nm{--nm-soft:#302b40;--nm-tile:#554976;--nm-tile-text:#f4edff;--nm-accent:#aa99dd;--nm-accent-shadow:#72629c;--nm-green:#293f38;--nm-green-text:#c0e8d2}
 .nm button{border:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .12s}
 .nm button:active:not(:disabled){transform:scale(.96)}
-.nm button:disabled{cursor:default;opacity:.4}
+.nm button:disabled{cursor:default;opacity:1;-webkit-text-fill-color:currentColor}
 .nm-top{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-weight:800;font-size:13px;letter-spacing:.07em;color:var(--muted)}
 .nm-score{margin-left:auto;border-radius:30px;padding:6px 12px;background:var(--nm-soft);color:var(--text);letter-spacing:0}.nm-best{font-size:12px;white-space:nowrap;letter-spacing:0}
 .nm-label{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.04em}
@@ -19,7 +19,7 @@
 .nm-value{font-size:14px;color:var(--muted)}.nm-expression.win .nm-value{color:var(--nm-green-text);font-weight:800}
 .nm-numbers,.nm-ops{display:grid;gap:8px}.nm-numbers{margin:8px 0 14px}
 .nm-number{height:62px;border-radius:15px;background:var(--nm-tile);box-shadow:0 4px 0 var(--nm-accent-shadow);font-size:30px;font-weight:780;color:var(--nm-tile-text)}
-.nm-number:disabled{box-shadow:none}
+.nm .nm-number.used{opacity:.4;box-shadow:none}
 .nm-ops{margin-top:8px}
 .nm-operator{height:44px;border-radius:11px;background:var(--panel);box-shadow:0 2px 0 var(--line);border:1px solid var(--line)!important;font-weight:700;font-size:23px}
 .nm-operator.special{background:var(--nm-green);color:var(--nm-green-text)}
