@@ -181,8 +181,9 @@ export function mount(root,context){
     el('dots').replaceChildren(...puzzle.nums.map((_,i)=>{const d=document.createElement('div');d.className='nm-dot'+(i<used.length?' on':'');return d;}));
     el('numbers').style.gridTemplateColumns='repeat('+puzzle.nums.length+',minmax(0,1fr))';
     el('numbers').replaceChildren(...puzzle.nums.map((n,i)=>{
-      const b=button(n,'nm-number',()=>{if(!active()||won||!canAppend(tokens.map(t=>t.v),n)||tokens.some(t=>t.id===i))return;tokens.push({v:n,id:i});update();});
-      b.disabled=won||used.some(t=>t.id===i)||!canAppend(values,n);return b;
+      const isUsed=used.some(t=>t.id===i);
+      const b=button(n,'nm-number'+(isUsed?' used':''),()=>{if(!active()||won||!canAppend(tokens.map(t=>t.v),n)||tokens.some(t=>t.id===i))return;tokens.push({v:n,id:i});update();});
+      b.disabled=won||isUsed||!canAppend(values,n);return b;
     }));
     const ops=LEVELS[level].ops;
     el('ops').style.gridTemplateColumns='repeat('+Math.min(6,ops.length)+',minmax(0,1fr))';
