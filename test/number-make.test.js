@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {LEVELS,calc,generate} from '../src/games/number-make/logic.js';
+test('operator precedence, factorial, roots, absolute value, invalid expressions',()=>{
+  assert.equal(calc([2,'＋',3,'×',4]),14);
+  assert.equal(calc(['(',2,'＋',3,')','×',4]),20);
+  assert.equal(calc([3,'!','＋','√',9,'＋',2,'^',4]),25);
+  assert.equal(calc(['∛',8,'＋','abs(',2,'−',6,')']),6);
+  for(const x of [[2,3],[2,'÷','(',3,'−',3,')'],[2,'＋'],['(',2]])assert.equal(calc(x),null);
+});
+for(let level=0;level<LEVELS.length;level++)test('Lv.'+(level+1)+' random puzzles each have a valid solution',()=>{
+  let previous='';
+  for(let i=0;i<4000;i++){
+    const p=generate(level,previous);
+    assert.ok(p);
+    assert.ok(Number.isInteger(p.target)&&p.target>=2&&p.target<=99);
+    assert.equal(p.nums.length,LEVELS[level].n);
+    assert.deepEqual(p.nums.slice().sort(),p.solution.filter(x=>typeof x==='number').sort());
+    assert.ok(Math.abs(calc(p.solution)-p.target)<1e-9);
+    assert.ok(p.solution.every(x=>typeof x==='number'||LEVELS[level].ops.includes(x)));
+    assert.notEqual(p.key,previous);
+    previous=p.key;
+  }
+});
