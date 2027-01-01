@@ -54,7 +54,21 @@ test('mode selection, level selection, timed scoring, expiry, retry and cleanup'
       node('done').onclick();
     }
     node('back').onclick();
-    levelClick(0);assert.ok(node('help'));assert.equal(intervals.size,0);solveLevelOne();
+    levelClick(0);assert.ok(node('help'));assert.equal(intervals.size,0);
+    // Verify actual control state, not just the expression evaluator.
+    assert.equal(node('ops').children[0].disabled,true);
+    click('numbers',0);
+    assert.ok(node('numbers').children.every(b=>b.disabled));
+    assert.equal(node('ops').children[0].disabled,false);
+    click('numbers',1); // guard even if a disabled control callback is invoked directly
+    assert.equal(node('expr').textContent,node('numbers').children[0].textContent.toString());
+    click('ops',0);
+    assert.ok(node('ops').children.every(b=>b.disabled));
+    assert.equal(node('numbers').children[1].disabled,false);
+    click('ops',0); // duplicate operator is ignored
+    assert.equal(node('expr').textContent,node('numbers').children[0].textContent+' ＋');
+    node('undo').onclick();assert.ok(node('numbers').children.every(b=>b.disabled));
+    node('reset').onclick();solveLevelOne();
     assert.equal(results[0].score,1);assert.match(results[0].summary,/通常プレイ/);
     node('back').onclick();node('back').onclick();click('modes',1);levelClick(0);
     assert.equal(node('seconds').textContent,60);assert.ok(!node('help'));assert.equal(intervals.size,1);
