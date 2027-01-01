@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+<rect width="640" height="360" fill="#eee7f8"/>
+<rect x="76" y="69" width="488" height="222" rx="38" fill="#d3c3e6" opacity=".55"/>
+<rect x="76" y="58" width="488" height="222" rx="38" fill="#fffdfa"/>
+<g fill="#5b4877" font-family="system-ui,sans-serif" text-anchor="middle" font-weight="800">
+<text x="320" y="115" font-size="20" letter-spacing="4">TARGET</text><text x="320" y="178" font-size="70">10</text>
+</g>
+<g fill="#cdbce9"><rect x="119" y="190" width="86" height="66" rx="17"/><rect x="224" y="190" width="86" height="66" rx="17"/><rect x="329" y="190" width="86" height="66" rx="17"/><rect x="434" y="190" width="86" height="66" rx="17"/></g>
+<g fill="#54416f" font-family="system-ui,sans-serif" font-weight="800" font-size="40" text-anchor="middle"><text x="162" y="236">2</text><text x="267" y="236">3</text><text x="372" y="236">4</text><text x="477" y="236">6</text></g>
+<g fill="#b8d8c5"><circle cx="99" cy="51" r="32"/><circle cx="544" cy="290" r="31"/></g><g font-family="system-ui,sans-serif" fill="#47745d" font-size="33" font-weight="800" text-anchor="middle"><text x="99" y="63">√</text><text x="544" y="302">!</text></g>
+</svg>
