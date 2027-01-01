@@ -61,3 +61,25 @@
 .nm-result-card strong{font-size:70px;color:var(--text);line-height:1}.nm-result-card small{font-size:24px}
 .nm .nm-result-back{width:100%;margin-top:12px;padding:13px}
 @media(max-height:730px){.nm-menu{padding-top:10px}.nm-menu-sub{margin-bottom:18px}.nm-menu-mark{width:54px;height:54px;font-size:34px;margin-bottom:10px}.nm-level-list{gap:8px}.nm .nm-level-card{padding:10px 12px}.nm-mode-grid{gap:10px}}
+
+/* Level information and guided practice */
+.nm-level-row{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:9px;align-items:stretch}
+.nm .nm-level-info{background:var(--nm-soft);color:var(--text);border:1px solid var(--line);border-radius:16px;font-size:24px;font-weight:800;min-height:48px;box-shadow:var(--shadow)}
+.nm-level-row .nm-level-card{min-width:0}
+.nm-info,.nm-practice{padding-top:14px}
+.nm-symbol-list{display:grid;gap:10px;text-align:left;margin-top:18px}
+.nm-symbol-card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px;box-shadow:var(--shadow)}
+.nm-symbol-head{display:flex;gap:12px;align-items:center}
+.nm-symbol-tile{display:grid;place-items:center;width:52px;height:49px;flex-shrink:0;background:var(--nm-tile);color:var(--nm-tile-text);border-radius:12px;font-size:24px;font-weight:800}
+.nm-symbol-head strong{font-size:16px}.nm-symbol-example{font-size:18px;font-weight:720;margin-top:3px}
+.nm-symbol-card p{color:var(--muted);font-size:14px;margin:12px 0 0;line-height:1.6}
+.nm .nm-tutorial-button{width:100%;padding:11px;border-radius:11px;background:var(--nm-green);color:var(--nm-green-text);margin-top:12px;font-weight:750;font-size:14px}
+.nm-practice-card{background:var(--panel);border:1px solid var(--line);border-radius:23px;padding:20px 14px;text-align:center;box-shadow:var(--shadow)}
+.nm-practice-card>strong{display:block;font-size:32px;font-weight:800;margin-top:8px;color:var(--text);letter-spacing:-.03em}
+.nm-practice-progress{display:flex;justify-content:center;gap:7px;margin:18px 0 12px}
+.nm-practice-instruction{font-weight:700;font-size:15px;min-height:24px}
+.nm-practice-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.nm .nm-practice-key{height:62px;border-radius:14px;background:var(--nm-soft);color:var(--text);font-size:26px;font-weight:780;border:2px solid transparent}
+.nm .nm-practice-key.suggested{background:var(--nm-tile);color:var(--nm-tile-text);border-color:var(--nm-accent);box-shadow:0 3px 0 var(--nm-accent-shadow)}
+.nm-practice-feedback{font-size:13px;color:var(--muted);margin-top:12px;min-height:18px}
+.nm [hidden]{display:none!important}
