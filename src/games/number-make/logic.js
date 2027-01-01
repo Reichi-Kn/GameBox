@@ -3,6 +3,26 @@ const LEVELS=[
 {name:'中級',desc:'四則演算・括弧',n:4,ops:['＋','−','×','÷','(',')']},
 {name:'上級',desc:'平方根・2乗',n:4,ops:['＋','−','×','÷','(',')','√','²']},
 {name:'超上級',desc:'階乗・任意の累乗',n:4,ops:['＋','−','×','÷','(',')','√','²','!','^']}];
+// Only allow tokens that can continue a syntactically valid expression.
+// Unary minus is allowed at the beginning or inside parentheses, not after a binary operator.
+const binaryOps=new Set(['＋','−','×','÷','^']);
+const postfixOps=new Set(['²','!']);
+const isNumber=t=>typeof t==='number'&&Number.isInteger(t)&&t>=1&&t<=9;
+function canAppend(tokens,next){
+ const last=tokens.at(-1);
+ const hasValue=isNumber(last)||postfixOps.has(last)||last===')';
+ const expectValue=tokens.length===0||binaryOps.has(last)||last==='('||last==='√';
+ if(isNumber(next))return expectValue;
+ if(next==='(')return expectValue;
+ if(next==='√')return expectValue&&last!=='√';
+ if(postfixOps.has(next))return isNumber(last)||last===')';
+ if(next===')'){
+  const depth=tokens.reduce((d,t)=>d+(t==='('?1:t===')'?-1:0),0);
+  return hasValue&&depth>0;
+ }
+ if(binaryOps.has(next))return hasValue||(next==='−'&&(tokens.length===0||last==='('));
+ return false;
+}
 const calc=t=>{let i=0;const lim=v=>{if(!Number.isFinite(v)||Math.abs(v)>1e10)throw Error('range');return v};
  function atom(){let x=t[i++];if(x==='('||x==='abs('){let v=sum();if(t[i++]!==')')throw Error('paren');return x==='abs('?Math.abs(v):v}if(typeof x==='number'&&Number.isInteger(x)&&x>=1&&x<=9)return x;throw Error('token')}
  function post(){let v=atom();while(t[i]==='!'||t[i]==='²'){if(t[i++]==='²')v=lim(v*v);else{if(!Number.isInteger(v)||v<0||v>10)throw Error('factorial');let r=1;for(let j=2;j<=v;j++)r*=j;v=r}}return v}
@@ -39,4 +59,4 @@ function generate(level,previous=''){
  return finish(fallback,level,'');
 }
 function finish(tokens,level,previous){const n=tokens.filter(x=>typeof x==='number');let v=calc(tokens);if(n.length!==LEVELS[level].n||v===null||Math.abs(v-Math.round(v))>1e-9||v<2||v>99)return null;let target=Math.round(v),key=n.slice().sort((a,b)=>a-b).join(',')+':'+target;if(key===previous)return null;return{nums:shuffle(n),target,solution:tokens,key}}
-export {LEVELS,calc,generate};
+export {LEVELS,calc,generate,canAppend};
