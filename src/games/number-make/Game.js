@@ -1,4 +1,4 @@
-import {LEVELS,calc,generate} from './logic.js';
+import {LEVELS,calc,generate,canAppend} from './logic.js';
 import {TUTORIALS,BASIC_SYMBOLS,keyLabel} from './tutorials.js';
 
 const MODES={
@@ -177,17 +177,18 @@ export function mount(root,context){
     if(screen!=='play')return;
     el('score').textContent=score;el('best').textContent=best||'—';el('round').textContent=round;el('target').textContent=puzzle.target;
     const used=tokens.filter(t=>t.id!==undefined);
+    const values=tokens.map(t=>t.v);
     el('dots').replaceChildren(...puzzle.nums.map((_,i)=>{const d=document.createElement('div');d.className='nm-dot'+(i<used.length?' on':'');return d;}));
     el('numbers').style.gridTemplateColumns='repeat('+puzzle.nums.length+',minmax(0,1fr))';
     el('numbers').replaceChildren(...puzzle.nums.map((n,i)=>{
-      const b=button(n,'nm-number',()=>{if(!active()||won)return;tokens.push({v:n,id:i});update();});
-      b.disabled=won||used.some(t=>t.id===i);return b;
+      const b=button(n,'nm-number',()=>{if(!active()||won||!canAppend(tokens.map(t=>t.v),n)||tokens.some(t=>t.id===i))return;tokens.push({v:n,id:i});update();});
+      b.disabled=won||used.some(t=>t.id===i)||!canAppend(values,n);return b;
     }));
     const ops=LEVELS[level].ops;
     el('ops').style.gridTemplateColumns='repeat('+Math.min(6,ops.length)+',minmax(0,1fr))';
     el('ops').replaceChildren(...ops.map(o=>{
-      const b=button(keyLabel(o),'nm-operator'+(['√','^','²','!'].includes(o)?' special':''),()=>{if(!active()||won)return;if(tokens.length<70){tokens.push({v:o});update();}});
-      if(TUTORIALS[o])b.title=TUTORIALS[o].title;b.disabled=won;return b;
+      const b=button(keyLabel(o),'nm-operator'+(['√','^','²','!'].includes(o)?' special':''),()=>{if(!active()||won||!canAppend(tokens.map(t=>t.v),o))return;if(tokens.length<70){tokens.push({v:o});update();}});
+      if(TUTORIALS[o])b.title=TUTORIALS[o].title;b.disabled=won||!canAppend(values,o);return b;
     }));
     const val=calc(tokens.map(t=>t.v));
     el('expr').textContent=tokens.length?tokens.map(t=>format(t.v)).join(' '):'?';
