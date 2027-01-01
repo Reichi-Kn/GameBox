@@ -59,6 +59,8 @@ test('mode selection, level selection, timed scoring, expiry, retry and cleanup'
     assert.equal(node('ops').children[0].disabled,true);
     click('numbers',0);
     assert.ok(node('numbers').children.every(b=>b.disabled));
+    assert.equal(node('numbers').children.filter(b=>b.className.split(' ').includes('used')).length,1);
+    assert.equal(node('numbers').children[0].className,'nm-number used');
     assert.equal(node('ops').children[0].disabled,false);
     click('numbers',1); // guard even if a disabled control callback is invoked directly
     assert.equal(node('expr').textContent,node('numbers').children[0].textContent.toString());
@@ -68,7 +70,7 @@ test('mode selection, level selection, timed scoring, expiry, retry and cleanup'
     click('ops',0); // duplicate operator is ignored
     assert.equal(node('expr').textContent,node('numbers').children[0].textContent+' ＋');
     node('undo').onclick();assert.ok(node('numbers').children.every(b=>b.disabled));
-    node('reset').onclick();solveLevelOne();
+    node('reset').onclick();assert.ok(node('numbers').children.every(b=>b.className==='nm-number'));solveLevelOne();
     assert.equal(results[0].score,1);assert.match(results[0].summary,/通常プレイ/);
     node('back').onclick();node('back').onclick();click('modes',1);levelClick(0);
     assert.equal(node('seconds').textContent,60);assert.ok(!node('help'));assert.equal(intervals.size,1);
