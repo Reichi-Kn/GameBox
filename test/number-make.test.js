@@ -14,7 +14,9 @@ for(let level=0;level<LEVELS.length;level++)test('Lv.'+(level+1)+' random puzzle
     const p=generate(level,previous);
     assert.ok(p);
     assert.ok(Number.isInteger(p.target)&&p.target>=2&&p.target<=99);
-    assert.equal(p.nums.length,LEVELS[level].n);
+    assert.equal(p.nums.length,4);
+    if(level===2)assert.ok(p.solution.some(t=>t==='√'||t==='²'));
+    if(level===3)assert.ok(p.solution.some(t=>t==='!'||t==='^'));
     assert.deepEqual(p.nums.slice().sort(),p.solution.filter(x=>typeof x==='number').sort());
     assert.ok(Math.abs(calc(p.solution)-p.target)<1e-9);
     assert.ok(p.solution.every(x=>typeof x==='number'||LEVELS[level].ops.includes(x)));
